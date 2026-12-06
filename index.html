@@ -323,7 +323,7 @@
                     </div>
 
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-[11px] text-stone-500">기원 그림(SVG) + 예문 2개가 포함된 JSON 형식으로 요청합니다.</span>
+                        <span class="text-[11px] text-stone-500">한자 기원 그림(SVG) + 예문 2개가 포함된 JSON 형식으로 요청합니다.</span>
                         <div class="flex items-center gap-1.5">
                             <button onclick="copyCustomPrompt(false)" class="px-3.5 py-2 rounded-xl bg-ink hover:bg-stone-800 text-white text-xs font-bold transition shadow-sm">
                                 📋 AI 질문용 프롬프트 복사
@@ -1298,12 +1298,14 @@
                     </div>
 
                     <!-- Main Word Display -->
-                    <div class="text-center py-2 space-y-2">
-                        <h2 class="font-jp text-5xl sm:text-6xl font-black text-ink tracking-tight">${escapeHtml(w.word)}</h2>
+                    <div class="text-center py-2">
+                        <h2 class="font-jp text-5xl sm:text-6xl font-black text-ink tracking-tight mb-36">${escapeHtml(w.word)}</h2>
 
                         ${showAnswer ? `
-                            <p class="font-jp text-lg sm:text-xl font-bold text-indigoBrand">${escapeHtml(w.reading)}</p>
-                            <p class="text-xl sm:text-2xl font-extrabold text-stone-800 pt-1">${escapeHtml(w.meaning)}</p>
+                            <div class="space-y-1.5">
+                                <p class="font-jp text-lg sm:text-xl font-bold text-indigoBrand">${escapeHtml(w.reading)}</p>
+                                <p class="text-xl sm:text-2xl font-extrabold text-stone-800 pt-1">${escapeHtml(w.meaning)}</p>
+                            </div>
                         ` : `
                             <div class="pt-3">
                                 <button onclick="revealBlindAnswer()" class="px-5 py-2.5 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigoBrand text-xs font-extrabold border border-indigo-200 transition">
@@ -1313,11 +1315,11 @@
                         `}
                     </div>
 
-                    <!-- Visual Etymology Illustration (단어 기원 그림) -->
+                    <!-- Visual Etymology Illustration (한자 기원 그림) -->
                     <div class="bg-paper rounded-2xl border border-stone-200/80 p-4 sm:p-5 space-y-3">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-extrabold text-stone-700">🎨 단어 기원 그림</span>
-                            <span class="text-[11px] font-bold text-indigoBrand">한눈에 이해하기</span>
+                            <span class="text-xs font-extrabold text-stone-700">🎨 한자 기원 그림</span>
+                            <span class="text-[11px] font-bold text-indigoBrand">한자 어원으로 이해하기</span>
                         </div>
 
                         <div class="svg-stage bg-white rounded-2xl border border-stone-200/70 p-2.5 shadow-inner">
@@ -1564,7 +1566,6 @@
                             <h3 class="font-jp text-4xl sm:text-5xl font-black text-ink">${escapeHtml(q.word)}</h3>
                             <button onclick="speakJapanese('${escapeJs(q.word)}')" class="w-10 h-10 rounded-full bg-stone-100 hover:bg-indigoBrand hover:text-white flex items-center justify-center transition">🔊</button>
                         </div>
-                        <p class="font-jp text-sm text-stone-400">${escapeHtml(q.reading)}</p>
                     </div>
                     <div class="grid grid-cols-1 gap-2.5" id="mc-options">
                         ${choices.map((c, idx) => `
@@ -1965,10 +1966,10 @@
     "reading": "히라가나 읽기",
     "meaning": "한국어 뜻",
     "etymology": {
-      "summary": "단어 기원 한 줄 요약",
-      "detail": "그림 아래에 들어갈 짧은 어원 설명"
+      "summary": "한자의 상형·부수 결합 기원 한 줄 요약",
+      "detail": "한자가 어떤 모양과 부수에서 만들어졌는지 짧은 어원 설명"
     },
-    "svg": "<svg viewBox='0 0 280 150' xmlns='http://www.w3.org/2000/svg'>단어의 기원이나 뜻을 한눈에 알아볼 수 있는 깔끔한 컬러 일러스트 SVG</svg>",
+    "svg": "<svg viewBox='0 0 280 150' xmlns='http://www.w3.org/2000/svg'>단어에 쓰인 한자의 기원(상형·부수 분해 및 결합 원리)을 한눈에 알아볼 수 있는 깔끔한 컬러 일러스트 SVG</svg>",
     "examples": [
       { "jp": "일본어 예문 1", "reading": "예문 1 히라가나", "kr": "예문 1 한국어 번역" },
       { "jp": "일본어 예문 2", "reading": "예문 2 히라가나", "kr": "예문 2 한국어 번역" }
@@ -1980,10 +1981,10 @@
             const raw = document.getElementById('custom-words-input').value.trim();
             if (!forceRandom && raw) {
                 const items = raw.split(',').map(s => s.trim()).filter(Boolean);
-                return `일본어 단어 ${items.length}개 (${items.join(', ')})를 단어장에 추가할 거야.\n각 단어의 기원/뜻을 한눈에 이해할 수 있는 간단한 컬러 SVG 그림(viewBox="0 0 280 150")과 예문 2개를 포함해서, 반드시 아래 JSON 배열 형식(코드 블록 안에 순수 JSON만)으로 출력해줘:\n\n${JSON_SCHEMA_FOR_AI}`;
+                return `일본어 단어 ${items.length}개 (${items.join(', ')})를 단어장에 추가할 거야.\n각 단어에 쓰인 한자의 기원(상형·부수·회의 등 한자가 만들어진 원리) 위주로 한눈에 이해할 수 있는 간단한 컬러 SVG 그림(viewBox="0 0 280 150")과 예문 2개를 포함해서, 반드시 아래 JSON 배열 형식(코드 블록 안에 순수 JSON만)으로 출력해줘:\n\n${JSON_SCHEMA_FOR_AI}`;
             }
             const existing = days.flatMap(d => d.words).map(w => w.word).slice(-50).join(', ');
-            return `JLPT N1 합격을 위한 필수 일본어 단어 10개를 추천해줘.\n이미 등록된 단어(${existing})는 제외해줘.\n각 단어의 기원/뜻을 한눈에 이해할 수 있는 간단한 컬러 SVG 그림(viewBox="0 0 280 150")과 예문 2개를 포함해서, 반드시 아래 JSON 배열 형식(코드 블록 안에 순수 JSON만)으로 출력해줘:\n\n${JSON_SCHEMA_FOR_AI}`;
+            return `JLPT N1 합격을 위한 필수 일본어 단어 10개를 추천해줘.\n이미 등록된 단어(${existing})는 제외해줘.\n각 단어에 쓰인 한자의 기원(상형·부수·회의 등 한자가 만들어진 원리) 위주로 한눈에 이해할 수 있는 간단한 컬러 SVG 그림(viewBox="0 0 280 150")과 예문 2개를 포함해서, 반드시 아래 JSON 배열 형식(코드 블록 안에 순수 JSON만)으로 출력해줘:\n\n${JSON_SCHEMA_FOR_AI}`;
         }
 
         function openJsonModal() {

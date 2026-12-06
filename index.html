@@ -101,8 +101,18 @@
                     </div>
                     <div>
                         <h1 class="text-base sm:text-lg font-black tracking-tight text-ink leading-tight">JLPT 365 단어장</h1>
-                        <p id="header-progress-text" class="text-[11px] font-medium text-stone-500">암기 0 / 20단어 (목표 3,650)</p>
+                        <p id="header-progress-text" class="text-[11px] font-medium text-stone-500">암기 0 / 30단어 (목표 3,650)</p>
                     </div>
+                </div>
+
+                <!-- Cloud Sync Status Badge & Manual Sync -->
+                <div class="flex items-center gap-1.5 order-last sm:order-none w-full sm:w-auto justify-end">
+                    <button id="sync-status-badge" onclick="handleSyncBadgeClick()" class="px-3 py-1.5 rounded-full text-[11px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200 transition flex items-center gap-1.5 shadow-sm">
+                        🔄 동기화 중...
+                    </button>
+                    <button onclick="syncFromCloud(true)" class="px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-200 transition" title="클라우드에서 최신 데이터 불러오기">
+                        🔄 지금 동기화
+                    </button>
                 </div>
 
                 <!-- Mode Switcher & Add Button -->
@@ -351,7 +361,7 @@
             <div class="px-6 py-4 border-t border-stone-100 bg-stone-50/70 flex items-center justify-end gap-2">
                 <button onclick="closeModal('json-modal')" class="px-4 py-2 rounded-xl text-sm font-bold text-stone-500 hover:bg-stone-200/60 transition">취소</button>
                 <button id="btn-submit-json" onclick="confirmJsonImport()" disabled class="px-5 py-2 rounded-xl text-sm font-bold bg-indigoBrand text-white hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-sm">
-                    ✅ 단어 추가하기
+                    ✅ 추가 및 클라우드 저장
                 </button>
             </div>
         </div>
@@ -423,24 +433,50 @@
     <!-- ==================== MODAL 3: RENAME DAY MODAL ==================== -->
     <div id="day-rename-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm">
         <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-stone-200 space-y-4">
-            <h3 class="text-base font-black text-ink">✏️ Day 이름 변경</h3>
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-black text-ink">✏️ Day 이름 변경</h3>
+                <button onclick="closeModal('day-rename-modal')" class="p-1.5 rounded-xl text-stone-400 hover:bg-stone-100">✕</button>
+            </div>
             <input type="hidden" id="rename-day-id">
-            <input id="rename-day-input" type="text" class="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-bold text-ink focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
-            <div class="flex items-center justify-end gap-2">
+            <input id="rename-day-input" type="text" onkeydown="if(event.key==='Enter') saveDayRename()" placeholder="새 Day 이름 입력" class="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-sm font-bold text-ink focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+            <div class="flex items-center justify-end gap-2 pt-1">
                 <button onclick="closeModal('day-rename-modal')" class="px-4 py-2 rounded-xl text-xs font-bold text-stone-500 hover:bg-stone-100">취소</button>
                 <button onclick="saveDayRename()" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigoBrand text-white hover:bg-indigo-700">저장</button>
             </div>
         </div>
     </div>
 
-    <!-- ==================== CUSTOM CONFIRM MODAL (No window.confirm) ==================== -->
+    <!-- ==================== MODAL 4: CONFIRM MODAL ==================== -->
     <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm">
         <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-stone-200 space-y-4">
             <h3 id="confirm-title" class="text-base font-black text-ink">확인</h3>
-            <p id="confirm-message" class="text-sm text-stone-600 leading-relaxed"></p>
+            <p id="confirm-message" class="text-xs text-stone-600 leading-relaxed"></p>
             <div class="flex items-center justify-end gap-2 pt-1">
                 <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-stone-500 hover:bg-stone-100">취소</button>
-                <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-vermilion text-white hover:bg-red-600">확인</button>
+                <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700">삭제</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 5: FIREBASE RULES HELP MODAL ==================== -->
+    <div id="firebase-help-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-stone-200 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-black text-rose-600">⚠️ Firebase 저장 실패 해결 방법</h3>
+                <button onclick="closeModal('firebase-help-modal')" class="p-1.5 rounded-xl text-stone-400 hover:bg-stone-100">✕</button>
+            </div>
+            <p class="text-xs text-stone-600 leading-relaxed">
+                Firebase Realtime Database의 <strong>규칙(Rules)</strong>이 잠겨 있으면 읽기/쓰기가 차단됩니다. Firebase 콘솔의 <strong>규칙</strong> 탭에서 아래와 같이 수정한 뒤 <strong>게시</strong> 버튼을 눌러주세요.
+            </p>
+            <pre class="bg-stone-900 text-emerald-300 text-xs p-3.5 rounded-2xl font-mono overflow-x-auto">{
+  "rules": {
+    ".read": true,
+    ".write": true
+  }
+}</pre>
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button onclick="closeModal('firebase-help-modal')" class="px-4 py-2 rounded-xl text-xs font-bold text-stone-500 hover:bg-stone-100">닫기</button>
+                <button onclick="closeModal('firebase-help-modal'); syncFromCloud(true);" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigoBrand text-white hover:bg-indigo-700">🔄 다시 동기화 시도</button>
             </div>
         </div>
     </div>
@@ -456,31 +492,10 @@
     <!-- ==================== APPLICATION SCRIPT ==================== -->
     <script>
         // =====================================================================
-        // 1. PRELOADED DATA (20 WORDS WITH UNIQUE CUSTOM SVG ILLUSTRATIONS)
+        // 1. PRELOADED DATA (30 WORDS WITH UNIQUE CUSTOM SVG ILLUSTRATIONS)
         // =====================================================================
         const RTDB_URL = "https://word-d0dc6-default-rtdb.asia-southeast1.firebasedatabase.app/jlpt_words.json";
-
-// 앱 켤 때 Firebase에서 최신 단어장 자동 불러오기
-(async () => {
-  try {
-    const res = await fetch(RTDB_URL);
-    const cloudData = await res.json();
-    if (cloudData && Array.isArray(cloudData.days) && cloudData.days.length > 0) {
-      localStorage.setItem("jlpt_n1_365_v3", JSON.stringify(cloudData));
-      if (typeof state !== "undefined") { state = cloudData; renderAll(); }
-    }
-  } catch (e) { console.error("Firebase 불러오기 실패:", e); }
-})();
-
-// 단어 추가·수정·암기 체크할 때마다 Firebase에 자동 저장
-const _origSetItem = localStorage.setItem.bind(localStorage);
-localStorage.setItem = function(key, val) {
-  _origSetItem(key, val);
-  if (key === "jlpt_n1_365_v3") {
-    fetch(RTDB_URL, { method: "PUT", body: val }).catch(console.error);
-  }
-};
-        const STORAGE_KEY = 'jlpt_365_stationery_v3';
+        const STORAGE_KEY = 'jlpt_365_v4';
         const GOAL_WORDS = 3650;
 
         const INITIAL_DAYS = [
@@ -888,6 +903,132 @@ localStorage.setItem = function(key, val) {
                         ]
                     }
                 ]
+            },
+            {
+                id: 'day-3',
+                title: 'Day 3 · 생활 기초 2',
+                words: [
+                    {
+                        id: 'w-3-1', word: '昨日', reading: 'きのう', meaning: '어제', memorized: false,
+                        etymology: {
+                            summary: '잠깐(乍) 지나간 바로 전날(日)을 뜻하는 한자 조합',
+                            detail: '日(해 일)과 乍(잠깐 사)가 합쳐져 바로 어제 지나간 하루를 가리키며, 일본어에서는 숙자훈으로 きのう라고 읽습니다.'
+                        },
+                        svg: `<svg viewBox='0 0 280 150' xmlns='http://www.w3.org/2000/svg'><rect width='280' height='150' rx='16' fill='#F0F9FF'/><rect x='46' y='28' width='84' height='94' rx='10' fill='#94A3B8' opacity='0.35'/><rect x='46' y='28' width='84' height='24' rx='10' fill='#64748B'/><text x='88' y='88' text-anchor='middle' font-size='22' font-weight='bold' fill='#475569'>昨日</text><text x='88' y='108' text-anchor='middle' font-size='11' fill='#64748B'>PAST</text><rect x='150' y='28' width='84' height='94' rx='10' fill='#FFFFFF' stroke='#0284C7' stroke-width='2.5'/><rect x='150' y='28' width='84' height='24' rx='8' fill='#0284C7'/><text x='192' y='88' text-anchor='middle' font-size='22' font-weight='bold' fill='#0284C7'>今日</text><text x='192' y='108' text-anchor='middle' font-size='11' fill='#0284C7'>TODAY</text><path d='M146 75 L122 75 M130 67 L120 75 L130 83' stroke='#F59E0B' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>`,
+                        examples: [
+                            { jp: '昨日まで順調に進んでいた計画が、突然の仕様変更で見直しを迫られた。', reading: 'きのうまでじゅんちょうにすすんでいたけいかくが、とつぜんのしようへんこうでみなおしをせまられた。', kr: '어제까지 순조롭게 진행되던 계획이 갑작스러운 사양 변경으로 재검토를 강요받았다.' },
+                            { jp: '昨日の会議で指摘された問題点については、すでに改善策をまとめている。', reading: 'きのうのかいぎでしてきされたもんだいてんについては、すでにかいぜんさくをまとめている。', kr: '어제 회의에서 지적된 문제점에 대해서는 이미 개선책을 정리하고 있다.' }
+                        ]
+                    },
+                    {
+                        id: 'w-3-2', word: '切符', reading: 'きっぷ', meaning: '표, 승차권, 티켓', memorized: false,
+                        etymology: {
+                            summary: '절반으로 자른(切) 증표(符)를 맞춰 확인하던 데서 유래',
+                            detail: '옛날 대나무나 종이 증서를 둘로 잘라(切) 나누어 가졌다가 대조하던 부적(符)에서 유래해 오늘날 승차권이나 입장권을 뜻합니다.'
+                        },
+                        svg: `<svg viewBox='0 0 280 150' xmlns='http://www.w3.org/2000/svg'><rect width='280' height='150' rx='16' fill='#FEF3C7'/><path d='M45 45 H175 V65 A10 10 0 0 0 175 85 V105 H45 V85 A10 10 0 0 0 45 65 Z' fill='#F59E0B'/><path d='M183 45 H235 V65 A10 10 0 0 0 235 85 V105 H183 V85 A10 10 0 0 0 183 65 Z' fill='#D97706'/><line x1='179' y1='40' x2='179' y2='110' stroke='#B45309' stroke-width='2.5' stroke-dasharray='5 5'/><text x='110' y='81' text-anchor='middle' font-size='20' font-weight='bold' fill='#FFFFFF'>切符</text><text x='209' y='79' text-anchor='middle' font-size='12' font-weight='bold' fill='#FEF3C7'>改札</text></svg>`,
+                        examples: [
+                            { jp: '連休の指定席の切符は発売と同時に売り切れることが多いため、早めの手配が欠かせない。', reading: 'れんきゅうのしていせきのきっぷははつばいとどうじにうりきれることがおおいため、はやめのてはいがかかせない。', kr: '연휴 지정석 표는 발매와 동시에 매진되는 경우가 많기 때문에 서둘러 예약하는 것이 필수적이다.' },
+                            { jp: '交通系ICカードが普及した今でも、記念に紙の切符を買い求める鉄道ファンは少なくない。', reading: 'こうつうけいあいしーかーどがふきゅうしたいまでも、きねんにかみのきっぷをかいもとめるてつどうふぁんはすくなくない。', kr: '교통카드가 보급된 지금도 기념으로 종이 표를 사 모으는 철도 팬이 적지 않다.' }
+                        ]
+                    },
+                    {
+                        id: 'w-3-3', word: '丈夫', reading: 'じょうぶ', meaning: '튼튼함, 건강함', memorized: false,
+                        etymology: {
+                            summary: '키가 한 길(一丈)이나 되는 건장한 사내(夫)에서 유래',
+                            detail: '성인 남성의 키 기준인 한 길(丈)만큼 크고 씩씩한 남자(夫)를 가리키던 말에서 몸이 건강하고 물건이 견고하다는 뜻으로 넓어졌습니다.'
+                        },
+                        svg: `<svg viewBox='0 0 280 150' xmlns='http://www.w3.org/2000/svg'><rect width='280' height='150' rx='16' fill='#ECFDF5'/><path d='M140 24 L192 44 V78 C192 108 168 124 140 132 C112 124 88 108 88 78 V44 Z' fill='#10B981'/><path d='M140 32 L184 49 V78 C184 102 164 116 140 123 C116 116 96 102 96 78 V49 Z' fill='#34D399'/><path d='M118 78 L133 93 L164 62' stroke='#FFFFFF' stroke-width='7' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>`,
+                        examples: [
+                            { jp: 'この登山靴は特殊な素材で作られており、過酷な環境でも壊れないほど丈夫だ。', reading: 'このとざんぐつはとくしゅなそざいでつくられており、かこくなかんきょうでもこわれないほどじょうぶだ。', kr: '이 등산화는 특수 소재로 만들어져 가혹한 환경에서도 망가지지 않을 정도로 튼튼하다.' },
+                            { jp: '祖父は八十歳を超えた今も足腰が丈夫で、毎朝の散歩を欠かさない。', reading: 'そふははちじゅっさいをこえたいまもあしこしがじょうぶで、まいあさのさんぽをかかさない。', kr: '할아버지는 여든 살이 넘은 지금도 다리와 허리가 정정하셔서 매일 아침 산책을 거르지 않으신다.' }
+                        ]
+                    },
+                    {
+                        id: 'w-3-4', word: '狭い', reading: 'せまい', meaning: '좁다, (마음·시야가) 편협하다', memorized: false,
+                        etymology: {
+                            summary: '양쪽에서 끼어(夾) 공간이 줄어든 지형(阝)을 뜻하는 한자',
+                            detail: '언덕(阝) 사이에 양쪽에서 좁혀 들어온 형태를 본뜬 글자로, 물리적 공간뿐 아니라 시야나 마음이 좁음을 나타냅니다.'
+                        },
+                        svg: `<svg viewBox='0 0 280 150' xmlns='http://www.w3.org/2000/svg'><rect width='280' height='150' rx='16' fill='#FEF2F2'/><rect x='28' y='24' width='86' height='102' rx='8' fill='#EF4444'/><rect x='166' y='24' width='86' height='102' rx='8' fill='#EF4444'/><path d='M90 75 H110 M103 68 L111 75 L103 82' stroke='#FFFFFF' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' fill='none'/><path d='M190 75 H170 M177 68 L169 75 L177 82' stroke='#FFFFFF' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='140' cy='58' r='10' fill='#1E293B'/><rect x='132' y='71' width='16' height='36' rx='6' fill='#1E293B'/></svg>`,
+                        examples: [
+                            { jp: '狭い視野にとらわれず、多角的な視点から物事を俯瞰する姿勢が求められる。', reading: 'せまいしやにとらわれず、たかくてきなしてんからものごとをふかんするしせいがもとめられる。', kr: '좁은 시야에 얽매이지 않고 다각적인 관점에서 사물을 조망하는 자세가 요구된다.' },
+                            { jp: '都心の一等地にあるその物件は、敷地が狭いにもかかわらず驚くほどの高値で取引された。', reading: 'としんのいっとうちにあるそのぶっけんは、しきちがせまいにもかかわらずおどろくほどのたかねでとりひきされた。', kr: '도심 노른자위 땅에 있는 그 매물은 부지가 좁음에도 불구하고 놀라울 정도의 고가에 거래되었다.' }
+                        ]
+                    },
+                    {
+                        id: 'w-3-5', word: '降る', reading: 'ふる', meaning: '(비·눈 등이) 내리다', memorized: false,
+                        etymology: {
+                            summary: '언덕(阝) 위에서 아래로 발걸음을 옮겨 내려오는 모습에서 유래',
+                            detail: '높은 언덕(阝)에서 두 발이 아래로 내려오는 상형에서 유래하여, 하늘에서 비나 눈이 떨어져 내리는 뜻으로 쓰입니다.'
+                        },
+                        svg: `<svg viewBox='0 0 280 150' xmlns='http://www.w3.org/2000/svg'><rect width='280' height='150' rx='16' fill='#EFF6FF'/><path d='M95 66 H190 A22 22 0 0 0 186 22 A30 30 0 0 0 130 16 A24 24 0 0 0 95 66 Z' fill='#60A5FA'/><line x1='110' y1='78' x2='100' y2='106' stroke='#2563EB' stroke-width='3.5' stroke-linecap='round'/><line x1='135' y1='78' x2='125' y2='106' stroke='#2563EB' stroke-width='3.5' stroke-linecap='round'/><line x1='160' y1='78' x2='150' y2='106' stroke='#2563EB' stroke-width='3.5' stroke-linecap='round'/><line x1='182' y1='78' x2='172' y2='106' stroke='#2563EB' stroke-width='3.5' stroke-linecap='round'/><line x1='120' y1='114' x2='114' y2='130' stroke='#3B82F6' stroke-width='3' stroke-linecap='round'/><line x1='155' y1='114' x2='149' y2='130' stroke='#3B82F6' stroke-width='3' stroke-linecap='round'/></svg>`,
+                        examples: [
+                            { jp: '昨夜から降り続いた豪雨の影響で、山間部の道路が各地で寸断されている。', reading: 'さくやからふりつづいたごううのえいきょうで、さんかんぶのどうろがかくちですんだんされている。', kr: '어젯밤부터 계속 내린 폭우의 영향으로 산간 지역 도로가 각지에서 끊겨 있다.' },
+                            { jp: '季節外れの雪が降ったため、満開を迎えていた桜の花が早くも散り始めた。', reading: 'きせつはずれのゆきがふったため、まんかいをむかえていたさくらのはながはやくもちりはじめた。', kr: '철 아닌 눈이 내린 탓에 만개를 맞이했던 벚꽃이 벌써 지기 시작했다.' }
+                        ]
+                    },
+                    {
+                        id: 'w-3-6', word: '売る', reading: 'うる', meaning: '팔다', memorized: false,
+                        etymology: {
+                            summary: '물건을 내보내어(出) 교환하고 이득을 얻는 동작에서 유래',
+                            detail: '구자체 賣는 나갈 출(出)과 살 매(買)가 합쳐진 글자로, 물건을 바깥으로 내어놓고 거래한다는 의미를 담고 있습니다.'
+                        },
+                        svg: `<svg viewBox='0 0 280 150' xmlns='http://www.w3.org/2000/svg'><rect width='280' height='150' rx='16' fill='#FFFBEB'/><rect x='46' y='44' width='66' height='62' rx='10' fill='#F97316'/><path d='M46 64 H112' stroke='#FED7AA' stroke-width='4'/><text x='79' y='92' text-anchor='middle' font-size='15' font-weight='bold' fill='#FFFFFF'>商品</text><path d='M122 62 H158 M150 55 L159 62 L150 69' stroke='#059669' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' fill='none'/><path d='M158 88 H122 M130 81 L121 88 L130 95' stroke='#D97706' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' fill='none'/><circle cx='202' cy='75' r='31' fill='#FBBF24' stroke='#D97706' stroke-width='3'/><text x='202' y='84' text-anchor='middle' font-size='26' font-weight='bold' fill='#78350F'>¥</text></svg>`,
+                        examples: [
+                            { jp: '単に商品を売るだけでなく、顧客の課題を解決する提案力が営業には求められる。', reading: 'たんにしょうひんをうるだけでなく、こきゃくのかだいをかいけつするていあんりょくがえいぎょうにはもとめられる。', kr: '단순히 상품을 파는 것뿐만 아니라 고객의 과제를 해결하는 제안력이 영업에는 요구된다.' },
+                            { jp: '彼は若手俳優の中でも抜群の演技力で名を売り、次々と大作に抜擢されている。', reading: 'かれはわかてはいゆうのなかでもばつぐんのえんぎりょくでなをうり、つぎつぎとたいさくにばってきされている。', kr: '그는 젊은 배우 중에서도 발군의 연기력으로 이름을 알리며 연이어 대작에 발탁되고 있다.' }
+                        ]
+                    },
+                    {
+                        id: 'w-3-7', word: '上着', reading: 'うわぎ', meaning: '겉옷, 상의, 재킷', memorized: false,
+                        etymology: {
+                            summary: '속옷 위에(上) 겹쳐 입는 옷(着)이라는 직관적 합성어',
+                            detail: '위쪽(上)에 걸치는 의복(着)이라는 뜻으로, 한자 조합 그대로 셔츠나 내의 위에 겹쳐 입는 외투나 재킷을 가리킵니다.'
+                        },
+                        svg: `<svg viewBox='0 0 280 150' xmlns='http://www.w3.org/2000/svg'><rect width='280' height='150' rx='16' fill='#EEF2FF'/><path d='M116 32 L82 48 L66 102 L88 108 L100 68 V122 H180 V68 L192 108 L214 102 L198 48 L164 32 L140 48 Z' fill='#4F46E5'/><path d='M116 32 L140 48 L130 68 L110 46 Z' fill='#818CF8'/><path d='M164 32 L140 48 L150 68 L170 46 Z' fill='#818CF8'/><line x1='140' y1='48' x2='140' y2='122' stroke='#312E81' stroke-width='2.5'/></svg>`,
+                        examples: [
+                            { jp: '朝晩の冷え込みが厳しくなってきたため、外出時には厚手の上着が手放せない。', reading: 'あさばんのひえこみがきびしくなってきたため、がいしゅつじにはあつでのうわぎがてばなせない。', kr: '아침저녁으로 쌀쌀함이 심해졌기 때문에 외출 시에는 두툼한 겉옷을 손에서 놓을 수 없다.' },
+                            { jp: '室内は暖房が十分に効いているので、どうぞ上着を脱いでおくつろぎください。', reading: 'しつないはだんぼうがじゅうぶんにきいているので、どうぞうわぎをぬいでおくつろぎください。', kr: '실내는 난방이 충분히 잘 되어 있으니 부디 겉옷을 벗고 편히 쉬세요.' }
+                        ]
+                    },
+                    {
+                        id: 'w-3-8', word: '痛い', reading: 'いたい', meaning: '아프다, 쓰라리다, 뼈아프다', memorized: false,
+                        etymology: {
+                            summary: '병들어 누운(疒) 몸에 통증이 솟구치는(甬) 모습을 본뜬 글자',
+                            detail: '질병을 뜻하는 疒(병질엄)과 솟아오른다는 甬(길 용)이 결합해, 몸이나 마음에 날카로운 통증이 느껴지는 상태를 나타냅니다.'
+                        },
+                        svg: `<svg viewBox='0 0 280 150' xmlns='http://www.w3.org/2000/svg'><rect width='280' height='150' rx='16' fill='#FFF1F2'/><polygon points='140,22 156,52 190,42 174,72 204,88 170,98 178,130 146,112 124,134 122,100 88,104 110,78 86,52 120,56' fill='#F43F5E'/><polygon points='140,42 150,62 172,56 160,76 180,86 158,92 162,112 142,100 128,114 128,92 106,94 120,78 106,62 128,64' fill='#FDE047'/><text x='140' y='84' text-anchor='middle' font-size='22' font-weight='bold' fill='#9F1239'>痛!</text></svg>`,
+                        examples: [
+                            { jp: 'エースの負傷離脱はチームにとって痛い誤算だが、総力戦で乗り切るしかない。', reading: 'えーすのふしょうりだつはちーむにとっていたいごさんだが、そうりょくせんでのりきるしかない。', kr: '에이스의 부상 이탈은 팀에게 뼈아픈 오산이지만 총력전으로 헤쳐 나갈 수밖에 없다.' },
+                            { jp: '核心を突く彼女の指摘は耳に痛かったが、組織の改革には不可欠な言葉だった。', reading: 'かくしんをつくかのじょのしてきはみみにいたかったが、そしきのかいかくにはふかけつなことばだった。', kr: '핵심을 찌르는 그녀의 지적은 듣기 거북하고 뼈아팠지만 조직 개혁에는 필수적인 말이었다.' }
+                        ]
+                    },
+                    {
+                        id: 'w-3-9', word: '弟', reading: 'おとうと', meaning: '남동생', memorized: false,
+                        etymology: {
+                            summary: '창이나 막대에 끈을 위에서 아래로 차례대로 감은 순서에서 유래',
+                            detail: '위에서 아래로 감아 내려가는 차례(第)에서 형 다음에 태어난 아우를 뜻하며, おとうと는 おとひと(뒤에 온 사람)가 변한 말입니다.'
+                        },
+                        svg: `<svg viewBox='0 0 280 150' xmlns='http://www.w3.org/2000/svg'><rect width='280' height='150' rx='16' fill='#F0FDFA'/><circle cx='104' cy='46' r='16' fill='#94A3B8'/><rect x='84' y='66' width='40' height='58' rx='12' fill='#94A3B8'/><text x='104' y='98' text-anchor='middle' font-size='14' font-weight='bold' fill='#FFFFFF'>兄</text><circle cx='178' cy='62' r='14' fill='#0D9488'/><rect x='161' y='80' width='34' height='44' rx='10' fill='#0D9488'/><text x='178' y='106' text-anchor='middle' font-size='14' font-weight='bold' fill='#FFFFFF'>弟</text><path d='M132 82 H152 M146 76 L153 82 L146 88' stroke='#14B8A6' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>`,
+                        examples: [
+                            { jp: '幼い頃は何かと張り合っていた弟も、今では立派な社会人として海外で活躍している。', reading: 'おさないころはなにかとはりあっていたおとうとも、いまではりっぱなしゃかいじんとしてかいがいでかつやくしている。', kr: '어릴 적에는 사사건건 경쟁하던 남동생도 지금은 훌륭한 사회인으로서 해외에서 활약하고 있다.' },
+                            { jp: '彼は職場の後輩たちから実の弟のように慕われており、常に相談が絶えない。', reading: 'かれはしょくばのこうはいたちからじつのおとうとのようにしたわれており、つねにそうだんがたえない。', kr: '그는 직장 후배들에게 친남동생처럼 따름을 받고 있어 항상 상담이 끊이지 않는다.' }
+                        ]
+                    },
+                    {
+                        id: 'w-3-10', word: '二日', reading: 'ふつか', meaning: '이틀, 2일', memorized: false,
+                        etymology: {
+                            summary: '두 날(二日)을 뜻하며, 고유어 수사 ふた에 날을 뜻하는 か가 결합',
+                            detail: '2를 뜻하는 고유어 ふた와 날짜 접미사 か(日)가 합쳐져 ふつか로 읽으며, 매달 2일과 기간인 이틀을 모두 나타냅니다.'
+                        },
+                        svg: `<svg viewBox='0 0 280 150' xmlns='http://www.w3.org/2000/svg'><rect width='280' height='150' rx='16' fill='#FAF5FF'/><rect x='50' y='34' width='78' height='84' rx='12' fill='#FFFFFF' stroke='#9333EA' stroke-width='2.5'/><rect x='50' y='34' width='78' height='22' rx='9' fill='#9333EA'/><text x='89' y='92' text-anchor='middle' font-size='26' font-weight='bold' fill='#7E22CE'>1日</text><rect x='152' y='34' width='78' height='84' rx='12' fill='#F3E8FF' stroke='#7E22CE' stroke-width='3'/><rect x='152' y='34' width='78' height='22' rx='9' fill='#7E22CE'/><text x='191' y='92' text-anchor='middle' font-size='26' font-weight='bold' fill='#6B21A8'>2日</text><circle cx='216' cy='45' r='5' fill='#FDE047'/></svg>`,
+                        examples: [
+                            { jp: '二日続けて徹夜で資料を作成したせいで、さすがに集中力が限界に達している。', reading: 'ふつかつづけててつやでしりょうをさくせいしたせいで、さすがにしゅうちゅうりょくがげんかいにたっしている。', kr: '이틀 연속 밤을 새워 자료를 작성한 탓에 역시 집중력이 한계에 다다르고 있다.' },
+                            { jp: '今回の出張は一泊二日の強行軍だったが、現地での商談は実り多いものとなった。', reading: 'こんかいのしゅっちょうはいっぱくふつかのきょうこうぐんだったが、げんちでのしょうだんはみのりおおいものとなった。', kr: '이번 출장은 1박 2일의 강행군이었지만 현지에서의 상담은 결실이 많은 자리가 되었다.' }
+                        ]
+                    }
+                ]
             }
         ];
 
@@ -909,33 +1050,118 @@ localStorage.setItem = function(key, val) {
 
         // Drag & Drop State (Manage Board)
         let dragPayload = null;
+        let lastSyncError = false;
 
         // =====================================================================
-        // 3. LOCAL STORAGE PERSISTENCE
+        // 3. LOCAL STORAGE & FIREBASE REALTIME DATABASE SYNC
         // =====================================================================
+        function setSyncBadge(status, customText = '') {
+            const badge = document.getElementById('sync-status-badge');
+            if (!badge) return;
+
+            const timeStr = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+            if (status === 'syncing') {
+                lastSyncError = false;
+                badge.className = 'px-3 py-1.5 rounded-full text-[11px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200 transition flex items-center gap-1.5 shadow-sm';
+                badge.textContent = customText || '🔄 동기화 중...';
+            } else if (status === 'saved') {
+                lastSyncError = false;
+                badge.className = 'px-3 py-1.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 transition flex items-center gap-1.5 shadow-sm';
+                badge.textContent = customText || `✅ 클라우드 저장됨 (${timeStr})`;
+            } else if (status === 'error') {
+                lastSyncError = true;
+                badge.className = 'px-3 py-1.5 rounded-full text-[11px] font-extrabold bg-rose-50 text-rose-700 border border-rose-300 hover:bg-rose-100 transition flex items-center gap-1.5 shadow-sm cursor-pointer';
+                badge.textContent = customText || '⚠️ 저장 실패 (Firebase 규칙 확인)';
+            }
+        }
+
+        function handleSyncBadgeClick() {
+            if (lastSyncError) {
+                openModal('firebase-help-modal');
+            } else {
+                syncFromCloud(true);
+            }
+        }
+
         function loadState() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed) && parsed.length > 0) days = parsed;
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        days = parsed;
+                    } else if (parsed && Array.isArray(parsed.days) && parsed.days.length > 0) {
+                        days = parsed.days;
+                    }
                 }
             } catch (e) { console.error(e); }
 
             if (days.length === 0) {
                 days = JSON.parse(JSON.stringify(INITIAL_DAYS));
-                saveState();
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify({ days }));
+                } catch (e) {}
             }
             activeDayId = days[0].id;
             activeWordIndex = 0;
         }
 
+        async function pushToCloud() {
+            setSyncBadge('syncing', '🔄 클라우드 저장 중...');
+            try {
+                const res = await fetch(RTDB_URL, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ days, updatedAt: Date.now() })
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                setSyncBadge('saved');
+            } catch (err) {
+                console.error('Firebase PUT 실패:', err);
+                setSyncBadge('error');
+            }
+        }
+
+        async function syncFromCloud(showNotice = false) {
+            setSyncBadge('syncing', '🔄 동기화 중...');
+            try {
+                const res = await fetch(RTDB_URL);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const cloudData = await res.json();
+
+                if (cloudData && Array.isArray(cloudData.days) && cloudData.days.length > 0) {
+                    days = cloudData.days;
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify({ days }));
+                    if (!days.some(d => d.id === activeDayId)) {
+                        activeDayId = days[0].id;
+                        activeWordIndex = 0;
+                    }
+                    if (currentMode === 'study') renderStudyMode();
+                    if (currentMode === 'quiz') renderQuizSetup();
+                    if (currentMode === 'manage') renderManageBoard();
+                    setSyncBadge('saved');
+                    if (showNotice) showToast('클라우드에서 최신 단어장을 불러왔습니다!', '☁️');
+                } else if (cloudData === null) {
+                    // DB가 비어 있으면 현재 초기 데이터를 바로 업로드해 초기화
+                    await pushToCloud();
+                    if (showNotice) showToast('Firebase DB에 초기 단어장을 저장했습니다!', '☁️');
+                } else {
+                    setSyncBadge('saved');
+                }
+            } catch (err) {
+                console.error('Firebase GET 실패:', err);
+                setSyncBadge('error');
+                if (showNotice) openModal('firebase-help-modal');
+            }
+        }
+
         function saveState() {
             try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(days));
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({ days }));
             } catch (e) {
-                showToast('저장 공간이 부족합니다. 백업을 권장합니다.', '⚠️');
+                showToast('로컬 저장 공간이 부족합니다. 백업을 권장합니다.', '⚠️');
             }
+            pushToCloud();
         }
 
         function generateFallbackSvg(word, meaning) {
@@ -2015,7 +2241,7 @@ localStorage.setItem = function(key, val) {
             confirmCallback = null;
             closeModal('confirm-modal');
         }
-        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+        document.getElementById('confirm-ok-btn')?.addEventListener('click', () => {
             if (confirmCallback) confirmCallback();
             closeConfirmModal();
         });
@@ -2044,6 +2270,7 @@ localStorage.setItem = function(key, val) {
         // =====================================================================
         loadState();
         switchMode('study');
+        syncFromCloud(false);
     </script>
 </body>
 </html>

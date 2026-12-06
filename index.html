@@ -458,6 +458,28 @@
         // =====================================================================
         // 1. PRELOADED DATA (20 WORDS WITH UNIQUE CUSTOM SVG ILLUSTRATIONS)
         // =====================================================================
+        const RTDB_URL = "https://word-d0dc6-default-rtdb.asia-southeast1.firebasedatabase.app/jlpt_words.json";
+
+// 앱 켤 때 Firebase에서 최신 단어장 자동 불러오기
+(async () => {
+  try {
+    const res = await fetch(RTDB_URL);
+    const cloudData = await res.json();
+    if (cloudData && Array.isArray(cloudData.days) && cloudData.days.length > 0) {
+      localStorage.setItem("jlpt_n1_365_v3", JSON.stringify(cloudData));
+      if (typeof state !== "undefined") { state = cloudData; renderAll(); }
+    }
+  } catch (e) { console.error("Firebase 불러오기 실패:", e); }
+})();
+
+// 단어 추가·수정·암기 체크할 때마다 Firebase에 자동 저장
+const _origSetItem = localStorage.setItem.bind(localStorage);
+localStorage.setItem = function(key, val) {
+  _origSetItem(key, val);
+  if (key === "jlpt_n1_365_v3") {
+    fetch(RTDB_URL, { method: "PUT", body: val }).catch(console.error);
+  }
+};
         const STORAGE_KEY = 'jlpt_365_stationery_v3';
         const GOAL_WORDS = 3650;
 

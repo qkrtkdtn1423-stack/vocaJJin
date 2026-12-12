@@ -86,6 +86,16 @@
             display: block;
             margin: 0 auto;
         }
+
+        /* Handwriting Canvas Grid */
+        .kanji-canvas-wrap {
+            background-color: #FFFFFF;
+            background-image:
+                linear-gradient(to right, rgba(203, 213, 225, 0.45) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(203, 213, 225, 0.45) 1px, transparent 1px);
+            background-size: 50% 50%;
+            touch-action: none;
+        }
     </style>
 </head>
 <body class="bg-stationery min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
@@ -477,6 +487,103 @@
             <div class="flex items-center justify-end gap-2 pt-1">
                 <button onclick="closeModal('firebase-help-modal')" class="px-4 py-2 rounded-xl text-xs font-bold text-stone-500 hover:bg-stone-100">닫기</button>
                 <button onclick="closeModal('firebase-help-modal'); syncFromCloud(true);" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigoBrand text-white hover:bg-indigo-700">🔄 다시 동기화 시도</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 6: KANJI WRITING PRACTICE MODAL ==================== -->
+    <div id="writing-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-stone-200 overflow-hidden flex flex-col">
+            <div class="px-5 py-4 border-b border-stone-100 flex items-center justify-between bg-stone-50/80">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-lg">✏️</span>
+                    <div>
+                        <h3 class="text-base font-black text-ink">한자 쓰기 연습</h3>
+                        <p id="writing-modal-subtitle" class="text-[11px] font-bold text-indigoBrand font-jp"></p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button onclick="speakCurrentWritingWord()" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-indigoBrand hover:text-white border border-stone-200 text-xs font-bold text-stone-700 transition">🔊 발음</button>
+                    <button onclick="closeModal('writing-modal')" class="p-2 rounded-xl text-stone-400 hover:bg-stone-200/70 hover:text-ink transition">✕</button>
+                </div>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <!-- Canvas Area with Faint Guide -->
+                <div class="relative w-full aspect-[16/10] sm:aspect-[16/9] rounded-2xl border-2 border-stone-300 overflow-hidden kanji-canvas-wrap shadow-inner select-none">
+                    <!-- Guide Kanji Layer -->
+                    <div id="writing-guide-layer" class="absolute inset-0 flex items-center justify-center pointer-events-none select-none overflow-hidden">
+                        <span id="writing-guide-text" class="font-jp font-black text-stone-300/60 leading-none tracking-widest" style="font-size: clamp(4.5rem, 15vw, 7.5rem);"></span>
+                    </div>
+                    <!-- Drawing Canvas -->
+                    <canvas id="writing-canvas" class="relative z-10 w-full h-full block cursor-crosshair"></canvas>
+                </div>
+
+                <!-- Controls: Pen Colors + Guide Toggle + Undo / Clear -->
+                <div class="flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[11px] font-bold text-stone-500 mr-1">펜 색상</span>
+                        <button onclick="setWritingColor('#1E2430', this)" class="pen-color-btn w-6 h-6 rounded-full bg-[#1E2430] ring-2 ring-offset-2 ring-indigoBrand transition"></button>
+                        <button onclick="setWritingColor('#3B49DF', this)" class="pen-color-btn w-6 h-6 rounded-full bg-[#3B49DF] ring-offset-2 transition"></button>
+                        <button onclick="setWritingColor('#E05A47', this)" class="pen-color-btn w-6 h-6 rounded-full bg-[#E05A47] ring-offset-2 transition"></button>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button id="btn-toggle-guide" onclick="toggleWritingGuide()" class="px-3 py-1.5 rounded-xl bg-indigo-50 text-indigoBrand border border-indigo-200 text-xs font-bold transition">
+                            👁️ 따라쓰기 가이드: ON
+                        </button>
+                        <button onclick="undoWritingStroke()" class="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition">
+                            ↩️ 되돌리기
+                        </button>
+                        <button onclick="clearWritingCanvas()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition">
+                            🗑️ 지우기
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 7: CONFUSING WORDS / NOTES MODAL ==================== -->
+    <div id="confusing-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-3xl max-w-md w-full max-h-[88vh] flex flex-col shadow-2xl border border-stone-200 overflow-hidden">
+            <div class="px-5 py-4 border-b border-stone-100 flex items-center justify-between bg-amber-50/70">
+                <div>
+                    <h3 class="text-base font-black text-amber-900 flex items-center gap-1.5">
+                        <span>🏷️</span> 헷갈리는 단어 · 수기 메모
+                    </h3>
+                    <p id="confusing-modal-word" class="text-xs font-bold text-amber-700 font-jp mt-0.5"></p>
+                </div>
+                <button onclick="closeModal('confusing-modal')" class="p-2 rounded-xl text-stone-400 hover:bg-amber-100/70 hover:text-ink transition">✕</button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4">
+                <!-- Add New Item Form -->
+                <div class="bg-paper rounded-2xl p-3.5 border border-stone-200 space-y-2.5">
+                    <label class="block text-xs font-extrabold text-stone-700">새 헷갈리는 단어 / 정보 추가</label>
+                    <input id="confusing-term-input" type="text" placeholder="헷갈리는 단어 또는 한자 (예: 暖(따뜻할 난), 大勢(たいせい))" class="w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-jp font-bold text-ink focus:outline-none focus:ring-2 focus:ring-amber-400/50">
+                    <div class="flex gap-2">
+                        <input id="confusing-memo-input" type="text" onkeydown="if(event.key==='Enter') addConfusingNote()" placeholder="차이점이나 메모 입력 (예: 曖는 日+愛, 暖은 日+爰)" class="flex-1 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-amber-400/50">
+                        <button onclick="addConfusingNote()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold transition shadow-sm shrink-0">
+                            + 추가
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Saved List -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-stone-600">등록된 헷갈리는 단어 목록</span>
+                        <span id="confusing-count-label" class="text-[11px] font-bold text-stone-400">0개</span>
+                    </div>
+                    <div id="confusing-list-container" class="space-y-2">
+                        <!-- Rendered dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 border-t border-stone-100 bg-stone-50/70 flex justify-end">
+                <button onclick="closeModal('confusing-modal')" class="px-5 py-2 rounded-xl bg-ink hover:bg-stone-800 text-white text-xs font-bold transition">완료</button>
             </div>
         </div>
     </div>
@@ -1280,12 +1387,15 @@
                         <span class="px-3 py-1 rounded-full bg-stone-100 text-stone-700 text-xs font-extrabold">
                             ${activeWordIndex + 1} / ${total}
                         </span>
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                            <button onclick="openWritingModal('${day.id}', '${w.id}')" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-500 hover:text-white text-amber-800 border border-amber-200/80 text-xs font-bold transition" title="한자 직접 써보기">
+                                ✏️ 쓰기 연습
+                            </button>
                             <button onclick="speakJapanese('${escapeJs(w.word)}')" class="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-indigoBrand hover:text-white text-stone-700 text-xs font-bold transition" title="발음 듣기">
                                 🔊 발음 듣기
                             </button>
                             <button onclick="openWordEditModal('${day.id}', '${w.id}')" class="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition">
-                                ✏️ 편집
+                                🛠️ 편집
                             </button>
                             <button onclick="toggleMemorized('${day.id}', '${w.id}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
                                 w.memorized
@@ -1297,22 +1407,60 @@
                         </div>
                     </div>
 
-                    <!-- Main Word Display -->
-                    <div class="text-center py-2">
-                        <h2 class="font-jp text-5xl sm:text-6xl font-black text-ink tracking-tight mb-36">${escapeHtml(w.word)}</h2>
-
-                        ${showAnswer ? `
-                            <div class="space-y-1.5">
-                                <p class="font-jp text-lg sm:text-xl font-bold text-indigoBrand">${escapeHtml(w.reading)}</p>
-                                <p class="text-xl sm:text-2xl font-extrabold text-stone-800 pt-1">${escapeHtml(w.meaning)}</p>
-                            </div>
-                        ` : `
-                            <div class="pt-3">
-                                <button onclick="revealBlindAnswer()" class="px-5 py-2.5 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigoBrand text-xs font-extrabold border border-indigo-200 transition">
-                                    👆 탭해서 읽기 · 뜻 확인하기
+                    <!-- Main Word Display + Left '헷갈리는 단어' Tag Panel -->
+                    <div class="py-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-start gap-3 mb-36">
+                            <!-- Left: 헷갈리는 단어 태그 & 수기 메모 -->
+                            <div class="flex flex-col items-start gap-1.5 order-2 sm:order-1">
+                                <button onclick="openConfusingModal('${day.id}', '${w.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[11px] font-extrabold transition shadow-sm">
+                                    <span>🏷️ 헷갈리는 단어</span>
+                                    <span class="px-1.5 py-0.2 rounded-full bg-amber-200/80 text-amber-900 text-[10px]">${(w.confusingNotes || []).length}</span>
+                                    <span class="text-amber-600">+</span>
                                 </button>
+                                ${(w.confusingNotes && w.confusingNotes.length > 0) ? `
+                                    <div class="w-full max-w-[210px] space-y-1 text-left">
+                                        ${w.confusingNotes.slice(0, 3).map(note => `
+                                            <button onclick="openConfusingModal('${day.id}', '${w.id}')" class="w-full text-left px-2.5 py-1.5 rounded-xl bg-amber-50/60 hover:bg-amber-100/70 border border-amber-200/70 transition block">
+                                                <div class="font-jp text-xs font-extrabold text-amber-900 truncate">${escapeHtml(note.term)}</div>
+                                                ${note.memo ? `<div class="text-[10px] text-amber-700/90 truncate">${escapeHtml(note.memo)}</div>` : ''}
+                                            </button>
+                                        `).join('')}
+                                        ${w.confusingNotes.length > 3 ? `
+                                            <button onclick="openConfusingModal('${day.id}', '${w.id}')" class="text-[10px] font-bold text-amber-700 hover:underline pl-1">
+                                                +${w.confusingNotes.length - 3}개 더 보기
+                                            </button>
+                                        ` : ''}
+                                    </div>
+                                ` : `
+                                    <button onclick="openConfusingModal('${day.id}', '${w.id}')" class="text-[11px] text-stone-400 hover:text-amber-700 transition pl-1">
+                                        탭해서 수기 추가...
+                                    </button>
+                                `}
                             </div>
-                        `}
+
+                            <!-- Center: Main Kanji Word -->
+                            <div class="text-center order-1 sm:order-2">
+                                <h2 class="font-jp text-5xl sm:text-6xl font-black text-ink tracking-tight">${escapeHtml(w.word)}</h2>
+                            </div>
+
+                            <!-- Right Spacer (Keeps Kanji centered on desktop) -->
+                            <div class="hidden sm:block order-3"></div>
+                        </div>
+
+                        <div class="text-center">
+                            ${showAnswer ? `
+                                <div class="space-y-1.5">
+                                    <p class="font-jp text-lg sm:text-xl font-bold text-indigoBrand">${escapeHtml(w.reading)}</p>
+                                    <p class="text-xl sm:text-2xl font-extrabold text-stone-800 pt-1">${escapeHtml(w.meaning)}</p>
+                                </div>
+                            ` : `
+                                <div class="pt-3">
+                                    <button onclick="revealBlindAnswer()" class="px-5 py-2.5 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigoBrand text-xs font-extrabold border border-indigo-200 transition">
+                                        👆 탭해서 읽기 · 뜻 확인하기
+                                    </button>
+                                </div>
+                            `}
+                        </div>
                     </div>
 
                     <!-- Visual Etymology Illustration (한자 기원 그림) -->
@@ -2197,6 +2345,228 @@
         // =====================================================================
         // 10. UTILITIES (TTS, Clipboard, Modals, Toast)
         // =====================================================================
+        // --- 10-A. Kanji Writing Practice Canvas ---
+        let writingWordText = '';
+        let writingColor = '#1E2430';
+        let writingGuideVisible = true;
+        let writingStrokes = [];
+        let currentStroke = null;
+        let isDrawingCanvas = false;
+        let writingCanvasBound = false;
+
+        function openWritingModal(dayId, wordId) {
+            const d = days.find(x => x.id === dayId);
+            const w = d?.words.find(x => x.id === wordId);
+            if (!w) return;
+
+            writingWordText = w.word;
+            writingStrokes = [];
+            writingGuideVisible = true;
+
+            document.getElementById('writing-modal-subtitle').textContent = `${w.word} (${w.reading}) · ${w.meaning}`;
+            document.getElementById('writing-guide-text').textContent = w.word;
+            document.getElementById('writing-guide-layer').classList.remove('hidden');
+            document.getElementById('btn-toggle-guide').textContent = '👁️ 따라쓰기 가이드: ON';
+
+            openModal('writing-modal');
+            requestAnimationFrame(() => {
+                initWritingCanvas();
+            });
+        }
+
+        function speakCurrentWritingWord() {
+            if (writingWordText) speakJapanese(writingWordText);
+        }
+
+        function initWritingCanvas() {
+            const canvas = document.getElementById('writing-canvas');
+            if (!canvas) return;
+            const rect = canvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+            canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            redrawWritingCanvas();
+
+            if (!writingCanvasBound) {
+                writingCanvasBound = true;
+                const getPos = (e) => {
+                    const r = canvas.getBoundingClientRect();
+                    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                    return { x: clientX - r.left, y: clientY - r.top };
+                };
+
+                const startDraw = (e) => {
+                    e.preventDefault();
+                    isDrawingCanvas = true;
+                    const pos = getPos(e);
+                    currentStroke = { color: writingColor, width: 6, points: [pos] };
+                    writingStrokes.push(currentStroke);
+                    redrawWritingCanvas();
+                };
+
+                const moveDraw = (e) => {
+                    if (!isDrawingCanvas || !currentStroke) return;
+                    e.preventDefault();
+                    currentStroke.points.push(getPos(e));
+                    redrawWritingCanvas();
+                };
+
+                const endDraw = () => {
+                    isDrawingCanvas = false;
+                    currentStroke = null;
+                };
+
+                canvas.addEventListener('mousedown', startDraw);
+                canvas.addEventListener('mousemove', moveDraw);
+                window.addEventListener('mouseup', endDraw);
+                canvas.addEventListener('touchstart', startDraw, { passive: false });
+                canvas.addEventListener('touchmove', moveDraw, { passive: false });
+                window.addEventListener('touchend', endDraw);
+                window.addEventListener('resize', () => {
+                    const modal = document.getElementById('writing-modal');
+                    if (modal && !modal.classList.contains('hidden')) initWritingCanvas();
+                });
+            }
+        }
+
+        function redrawWritingCanvas() {
+            const canvas = document.getElementById('writing-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const rect = canvas.getBoundingClientRect();
+            ctx.clearRect(0, 0, rect.width, rect.height);
+
+            writingStrokes.forEach(stroke => {
+                if (!stroke.points || stroke.points.length === 0) return;
+                ctx.strokeStyle = stroke.color;
+                ctx.lineWidth = stroke.width;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.beginPath();
+                ctx.moveTo(stroke.points[0].x, stroke.points[0].y);
+                if (stroke.points.length === 1) {
+                    ctx.lineTo(stroke.points[0].x + 0.1, stroke.points[0].y + 0.1);
+                } else {
+                    for (let i = 1; i < stroke.points.length; i++) {
+                        ctx.lineTo(stroke.points[i].x, stroke.points[i].y);
+                    }
+                }
+                ctx.stroke();
+            });
+        }
+
+        function setWritingColor(color, btnEl) {
+            writingColor = color;
+            document.querySelectorAll('.pen-color-btn').forEach(b => b.classList.remove('ring-2', 'ring-indigoBrand'));
+            if (btnEl) btnEl.classList.add('ring-2', 'ring-indigoBrand');
+        }
+
+        function toggleWritingGuide() {
+            writingGuideVisible = !writingGuideVisible;
+            document.getElementById('writing-guide-layer').classList.toggle('hidden', !writingGuideVisible);
+            document.getElementById('btn-toggle-guide').textContent = `👁️ 따라쓰기 가이드: ${writingGuideVisible ? 'ON' : 'OFF'}`;
+        }
+
+        function undoWritingStroke() {
+            if (writingStrokes.length === 0) return;
+            writingStrokes.pop();
+            redrawWritingCanvas();
+        }
+
+        function clearWritingCanvas() {
+            writingStrokes = [];
+            redrawWritingCanvas();
+        }
+
+        // --- 10-B. Confusing Words / Manual Notes Modal ---
+        let confusingTarget = { dayId: null, wordId: null };
+
+        function openConfusingModal(dayId, wordId) {
+            const d = days.find(x => x.id === dayId);
+            const w = d?.words.find(x => x.id === wordId);
+            if (!w) return;
+
+            confusingTarget = { dayId, wordId };
+            if (!Array.isArray(w.confusingNotes)) w.confusingNotes = [];
+
+            document.getElementById('confusing-modal-word').textContent = `${w.word} (${w.reading}) · ${w.meaning}`;
+            document.getElementById('confusing-term-input').value = '';
+            document.getElementById('confusing-memo-input').value = '';
+            renderConfusingNotesList(w);
+            openModal('confusing-modal');
+            setTimeout(() => document.getElementById('confusing-term-input')?.focus(), 60);
+        }
+
+        function renderConfusingNotesList(w) {
+            const list = Array.isArray(w.confusingNotes) ? w.confusingNotes : [];
+            document.getElementById('confusing-count-label').textContent = `${list.length}개`;
+            const container = document.getElementById('confusing-list-container');
+
+            if (list.length === 0) {
+                container.innerHTML = `<div class="text-xs text-stone-400 text-center py-6 bg-stone-50 rounded-2xl border border-dashed border-stone-200">아직 등록된 헷갈리는 단어가 없습니다.<br>위 입력창에 비슷해서 헷갈리는 단어나 메모를 추가해 보세요!</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map((item, idx) => `
+                <div class="bg-amber-50/70 border border-amber-200/80 rounded-2xl px-3.5 py-2.5 flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="font-jp text-sm font-black text-amber-950 break-words">${escapeHtml(item.term)}</div>
+                        ${item.memo ? `<p class="text-xs text-amber-800/90 mt-0.5 break-words">${escapeHtml(item.memo)}</p>` : ''}
+                    </div>
+                    <button onclick="deleteConfusingNote(${idx})" class="shrink-0 px-2 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-500 border border-amber-200 text-xs font-bold transition" title="삭제">✕</button>
+                </div>
+            `).join('');
+        }
+
+        function addConfusingNote() {
+            const d = days.find(x => x.id === confusingTarget.dayId);
+            const w = d?.words.find(x => x.id === confusingTarget.wordId);
+            if (!w) return;
+
+            const termEl = document.getElementById('confusing-term-input');
+            const memoEl = document.getElementById('confusing-memo-input');
+            const term = termEl.value.trim();
+            const memo = memoEl.value.trim();
+
+            if (!term && !memo) {
+                showToast('헷갈리는 단어나 메모를 입력해 주세요.', '⚠️');
+                return;
+            }
+
+            if (!Array.isArray(w.confusingNotes)) w.confusingNotes = [];
+            w.confusingNotes.push({
+                id: `cn-${Date.now()}`,
+                term: term || memo,
+                memo: term ? memo : ''
+            });
+
+            termEl.value = '';
+            memoEl.value = '';
+            saveState();
+            renderConfusingNotesList(w);
+            renderStudyMode();
+            showToast('헷갈리는 단어 메모가 저장되었습니다!', '🏷️');
+            termEl.focus();
+        }
+
+        function deleteConfusingNote(index) {
+            const d = days.find(x => x.id === confusingTarget.dayId);
+            const w = d?.words.find(x => x.id === confusingTarget.wordId);
+            if (!w || !Array.isArray(w.confusingNotes)) return;
+
+            w.confusingNotes.splice(index, 1);
+            saveState();
+            renderConfusingNotesList(w);
+            renderStudyMode();
+            showToast('메모가 삭제되었습니다.', '🗑️');
+        }
+
         function speakJapanese(text) {
             if (!('speechSynthesis' in window)) {
                 showToast('음성 합성을 지원하지 않는 브라우저입니다.', '🔇');

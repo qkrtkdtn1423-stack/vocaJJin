@@ -1372,7 +1372,19 @@
                 showToast('출제할 단어가 없습니다. 범위를 확인해 주세요.', '⚠️');
                 return;
             }
-            quizQuestions = shuffleArray(pool);
+            const allWords = days.flatMap(d => d.words);
+            quizQuestions = shuffleArray(pool).map(q => {
+                const distractors = shuffleArray(allWords.filter(w => w.id !== q.id)).slice(0, 3);
+                return {
+                    ...q,
+                    choices: shuffleArray([q, ...distractors]),
+                    answered: false,
+                    isCorrect: null,
+                    selectedId: null,
+                    typedValue: '',
+                    flashRevealed: false
+                };
+            });
             quizIndex = 0;
             quizScore = 0;
             quizWrongList = [];
@@ -1389,13 +1401,12 @@
             const q = quizQuestions[quizIndex];
             const total = quizQuestions.length;
             const screen = document.getElementById('quiz-play-screen');
-            const allWords = days.flatMap(d => d.words);
+            const isLast = quizIndex === total - 1;
 
             let bodyHtml = '';
 
             if (quizType === 'meaning' || quizType === 'word') {
-                const distractors = shuffleArray(allWords.filter(w => w.id !== q.id)).slice(0, 3);
-                const choices = shuffleArray([q, ...distractors]);
+                const choices = q.choices || [];
 
                 // Pure Kanji only (NO hiragana reading shown under Kanji!)
                 const promptHtml = quizType === 'meaning'
@@ -1408,16 +1419,33 @@
                         ${promptHtml}
                     </div>
                     <div id="quiz-choices" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        ${choices.map((c, idx) => `
-                            <button onclick="answerMultipleChoice('${c.id}', this)" data-id="${c.id}" class="quiz-choice-btn p-4 rounded-2xl border-2 border-stone-200 hover:border-indigoBrand bg-white text-left transition active:scale-[0.99]">
-                                <span class="text-xs font-black text-stone-400 mr-2">${idx + 1}.</span>
-                                <span class="${quizType === 'word' ? 'font-jp text-xl font-black' : 'text-sm font-bold'} text-ink">
-                                    ${escapeHtml(quizType === 'meaning' ? c.meaning : c.word)}
-                                </span>
-                            </button>
-                        `).join('')}
+                        ${choices.map((c, idx) => {
+                            let btnClass = 'quiz-choice-btn p-4 rounded-2xl border-2 border-stone-200 hover:border-indigoBrand bg-white text-left transition active:scale-[0.99]';
+                            if (q.answered) {
+                                if (c.id === q.id) {
+                                    btnClass = 'quiz-choice-btn p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-left';
+                                } else if (c.id === q.selectedId && !q.isCorrect) {
+                                    btnClass = 'quiz-choice-btn p-4 rounded-2xl border-2 border-rose-500 bg-rose-50 text-left';
+                                } else {
+                                    btnClass = 'quiz-choice-btn p-4 rounded-2xl border-2 border-stone-200 bg-white/60 text-left opacity-60';
+                                }
+                            }
+                            return `
+                                <button onclick="answerMultipleChoice('${c.id}')" data-id="${c.id}" ${q.answered ? 'disabled' : ''} class="${btnClass}">
+                                    <span class="text-xs font-black text-stone-400 mr-2">${idx + 1}.</span>
+                                    <span class="${quizType === 'word' ? 'font-jp text-xl font-black' : 'text-sm font-bold'} text-ink">
+                                        ${escapeHtml(quizType === 'meaning' ? c.meaning : c.word)}
+                                    </span>
+                                </button>
+                            `;
+                        }).join('')}
                     </div>
-                    <div id="quiz-feedback" class="hidden rounded-2xl p-4 text-center space-y-2"></div>
+                    ${q.answered ? `
+                        <div id="quiz-feedback" class="rounded-2xl p-4 text-center space-y-1.5 card-enter ${q.isCorrect ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}">
+                            <div class="text-sm font-black">${q.isCorrect ? '⭕ 정답입니다!' : '❌ 틀렸습니다'}</div>
+                            <div class="text-xs font-jp font-bold">${escapeHtml(q.word)} (${escapeHtml(q.reading)}) — ${escapeHtml(q.meaning)}</div>
+                        </div>
+                    ` : ''}
                 `;
             } else if (quizType === 'reading') {
                 bodyHtml = `
@@ -1427,28 +1455,33 @@
                         <div class="text-sm font-bold text-stone-500">뜻: ${escapeHtml(q.meaning)}</div>
                     </div>
                     <div class="flex gap-2">
-                        <input id="quiz-reading-input" type="text" placeholder="히라가나 입력 (예: せいと)" onkeydown="if(event.key==='Enter') submitReadingAnswer()" class="flex-1 px-4 py-3 rounded-2xl bg-stone-50 border-2 border-stone-200 text-base font-jp font-bold focus:outline-none focus:border-indigoBrand">
-                        <button onclick="submitReadingAnswer()" id="btn-submit-reading" class="px-5 py-3 rounded-2xl bg-indigoBrand hover:bg-indigo-700 text-white text-sm font-black">확인</button>
+                        <input id="quiz-reading-input" type="text" value="${escapeHtml(q.typedValue || '')}" ${q.answered ? 'disabled' : ''} placeholder="히라가나 입력 (예: せいと)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); event.stopPropagation(); submitReadingAnswer(); }" class="flex-1 px-4 py-3 rounded-2xl bg-stone-50 border-2 border-stone-200 text-base font-jp font-bold focus:outline-none focus:border-indigoBrand">
+                        <button onclick="submitReadingAnswer()" id="btn-submit-reading" ${q.answered ? 'disabled' : ''} class="px-5 py-3 rounded-2xl bg-indigoBrand hover:bg-indigo-700 disabled:opacity-40 text-white text-sm font-black">확인</button>
                     </div>
-                    <div id="quiz-feedback" class="hidden rounded-2xl p-4 text-center space-y-2"></div>
+                    ${q.answered ? `
+                        <div id="quiz-feedback" class="rounded-2xl p-4 text-center space-y-1.5 card-enter ${q.isCorrect ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}">
+                            <div class="text-sm font-black">${q.isCorrect ? '⭕ 정답입니다!' : '❌ 오답입니다'}</div>
+                            <div class="text-xs font-jp font-bold">정답: ${escapeHtml(q.reading)} (${escapeHtml(q.word)} · ${escapeHtml(q.meaning)})</div>
+                        </div>
+                    ` : ''}
                 `;
             } else if (quizType === 'flashcard') {
                 bodyHtml = `
                     <div class="text-center py-6 space-y-4">
                         <div class="font-jp text-5xl sm:text-6xl font-black text-ink">${escapeHtml(q.word)}</div>
-                        ${quizFlashRevealed ? `
+                        ${q.flashRevealed ? `
                             <div class="pt-4 border-t border-stone-100 space-y-1 card-enter">
                                 <div class="font-jp text-lg font-bold text-indigoBrand">${escapeHtml(q.reading)}</div>
                                 <div class="text-xl font-black text-ink">${escapeHtml(q.meaning)}</div>
                             </div>
                             <div class="grid grid-cols-2 gap-3 pt-4">
-                                <button onclick="answerFlashcard(false)" class="py-3.5 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-sm font-black">✕ 몰랐어요</button>
-                                <button onclick="answerFlashcard(true)" class="py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black">○ 알아요!</button>
+                                <button onclick="answerFlashcard(false)" class="py-3.5 rounded-2xl border text-sm font-black transition ${q.answered && q.isCorrect === false ? 'bg-rose-600 border-rose-600 text-white' : 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-700'}">✕ 몰랐어요</button>
+                                <button onclick="answerFlashcard(true)" class="py-3.5 rounded-2xl border text-sm font-black transition ${q.answered && q.isCorrect === true ? 'bg-emerald-700 border-emerald-700 text-white ring-2 ring-emerald-200' : 'bg-emerald-600 hover:bg-emerald-700 border-emerald-600 text-white'}">○ 알아요!</button>
                             </div>
                         ` : `
                             <div class="pt-4">
                                 <button onclick="revealFlashcard()" class="px-6 py-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigoBrand text-sm font-extrabold">
-                                    👆 정답 확인하기
+                                    👆 정답 확인하기 (Space)
                                 </button>
                             </div>
                         `}
@@ -1456,93 +1489,90 @@
                 `;
             }
 
+            const hintText = (quizType === 'meaning' || quizType === 'word')
+                ? '키보드 ← / → 이동 · 1~4 선택'
+                : quizType === 'flashcard'
+                    ? '키보드 ← / → 이동 · Space 확인'
+                    : '키보드 ← / → 이동 · Enter 확인';
+
             screen.innerHTML = `
                 <div class="flex items-center justify-between border-b border-stone-100 pb-3">
                     <span class="text-xs font-extrabold text-indigoBrand">문제 ${quizIndex + 1} / ${total}</span>
                     <button onclick="renderQuizSetup()" class="text-xs font-bold text-stone-400 hover:text-stone-700">테스트 종료 ✕</button>
                 </div>
                 ${bodyHtml}
+                <div class="flex items-center justify-between gap-2 pt-3 border-t border-stone-100">
+                    <button onclick="prevQuizQuestion()" ${quizIndex === 0 ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 disabled:opacity-40 text-stone-700 text-xs font-extrabold transition">
+                        ← 이전
+                    </button>
+                    <span class="text-[11px] font-bold text-stone-400 text-center">${hintText}</span>
+                    <button onclick="nextQuizQuestion()" class="px-4 py-2.5 rounded-xl bg-ink hover:bg-stone-800 text-white text-xs font-extrabold transition">
+                        ${isLast ? '결과 보기 →' : '다음 →'}
+                    </button>
+                </div>
             `;
 
-            if (quizType === 'reading') {
+            if (quizType === 'reading' && !q.answered) {
                 setTimeout(() => document.getElementById('quiz-reading-input')?.focus(), 50);
             }
         }
 
-        function answerMultipleChoice(selectedId, btnEl) {
-            if (quizAnswered) return;
-            quizAnswered = true;
+        function answerMultipleChoice(selectedId) {
             const q = quizQuestions[quizIndex];
-            const isCorrect = selectedId === q.id;
-
-            document.querySelectorAll('.quiz-choice-btn').forEach(b => {
-                b.disabled = true;
-                if (b.dataset.id === q.id) {
-                    b.className = 'quiz-choice-btn p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-left';
-                } else if (b === btnEl && !isCorrect) {
-                    b.className = 'quiz-choice-btn p-4 rounded-2xl border-2 border-rose-500 bg-rose-50 text-left';
-                }
-            });
-
-            if (isCorrect) quizScore++;
-            else quizWrongList.push(q);
-
-            const fb = document.getElementById('quiz-feedback');
-            fb.classList.remove('hidden');
-            fb.className = `rounded-2xl p-4 text-center space-y-2 ${isCorrect ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`;
-            fb.innerHTML = `
-                <div class="text-sm font-black">${isCorrect ? '⭕ 정답입니다!' : '❌ 틀렸습니다'}</div>
-                <div class="text-xs font-jp font-bold">${escapeHtml(q.word)} (${escapeHtml(q.reading)}) — ${escapeHtml(q.meaning)}</div>
-                <button onclick="nextQuizQuestion()" class="mt-2 px-6 py-2.5 rounded-xl bg-ink text-white text-xs font-black">다음 문제 →</button>
-            `;
+            if (!q || q.answered) return;
+            q.answered = true;
+            q.selectedId = selectedId;
+            q.isCorrect = selectedId === q.id;
+            renderQuizQuestion();
         }
 
         function submitReadingAnswer() {
-            if (quizAnswered) return;
+            const q = quizQuestions[quizIndex];
+            if (!q || q.answered) return;
             const input = document.getElementById('quiz-reading-input');
             const val = (input?.value || '').trim();
             if (!val) return;
-            quizAnswered = true;
-
-            const q = quizQuestions[quizIndex];
-            const isCorrect = val === q.reading.trim();
-            if (isCorrect) quizScore++;
-            else quizWrongList.push(q);
-
-            input.disabled = true;
-            document.getElementById('btn-submit-reading').disabled = true;
-
-            const fb = document.getElementById('quiz-feedback');
-            fb.classList.remove('hidden');
-            fb.className = `rounded-2xl p-4 text-center space-y-2 ${isCorrect ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`;
-            fb.innerHTML = `
-                <div class="text-sm font-black">${isCorrect ? '⭕ 정답입니다!' : '❌ 오답입니다'}</div>
-                <div class="text-xs font-jp font-bold">정답: ${escapeHtml(q.reading)} (${escapeHtml(q.word)} · ${escapeHtml(q.meaning)})</div>
-                <button onclick="nextQuizQuestion()" class="mt-2 px-6 py-2.5 rounded-xl bg-ink text-white text-xs font-black">다음 문제 →</button>
-            `;
+            q.answered = true;
+            q.typedValue = val;
+            q.isCorrect = val === q.reading.trim();
+            input?.blur();
+            renderQuizQuestion();
         }
 
         function revealFlashcard() {
-            quizFlashRevealed = true;
+            const q = quizQuestions[quizIndex];
+            if (!q) return;
+            q.flashRevealed = true;
             renderQuizQuestion();
         }
 
         function answerFlashcard(known) {
             const q = quizQuestions[quizIndex];
-            if (known) quizScore++;
-            else quizWrongList.push(q);
+            if (!q) return;
+            q.answered = true;
+            q.isCorrect = known;
             nextQuizQuestion();
         }
 
+        function prevQuizQuestion() {
+            if (quizIndex <= 0) return;
+            quizIndex--;
+            renderQuizQuestion();
+        }
+
         function nextQuizQuestion() {
-            quizIndex++;
-            quizAnswered = false;
-            quizFlashRevealed = false;
-            if (quizIndex >= quizQuestions.length) renderQuizResult();
-            else renderQuizQuestion();
+            if (quizIndex >= quizQuestions.length - 1) {
+                renderQuizResult();
+            } else {
+                quizIndex++;
+                renderQuizQuestion();
+            }
         }
 
         function renderQuizResult() {
+            quizScore = quizQuestions.filter(q => q.isCorrect === true).length;
+            quizWrongList = quizQuestions.filter(q => q.isCorrect !== true);
+
             document.getElementById('quiz-play-screen').classList.add('hidden');
             const resEl = document.getElementById('quiz-result-screen');
             resEl.classList.remove('hidden');
@@ -2142,12 +2172,44 @@
         // 14. KEYBOARD & TOUCH SWIPE + INIT
         // =====================================================================
         document.addEventListener('keydown', (e) => {
-            if (currentMode !== 'study') return;
-            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
             if (!document.getElementById('draw-modal').classList.contains('hidden')) return;
             if (!document.getElementById('json-modal').classList.contains('hidden')) return;
-            if (e.key === 'ArrowLeft') prevWord();
-            if (e.key === 'ArrowRight') nextWord();
+            if (!document.getElementById('confusing-modal').classList.contains('hidden')) return;
+            if (!document.getElementById('edit-word-modal').classList.contains('hidden')) return;
+
+            const isTyping = (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && !e.target.disabled;
+            if (isTyping) return;
+
+            if (currentMode === 'study') {
+                if (e.key === 'ArrowLeft') prevWord();
+                if (e.key === 'ArrowRight') nextWord();
+                return;
+            }
+
+            if (currentMode === 'quiz' && !document.getElementById('quiz-play-screen').classList.contains('hidden')) {
+                const q = quizQuestions[quizIndex];
+                if (!q) return;
+
+                if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    prevQuizQuestion();
+                } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    nextQuizQuestion();
+                } else if ((quizType === 'meaning' || quizType === 'word') && !q.answered && ['1', '2', '3', '4'].includes(e.key)) {
+                    const choice = q.choices?.[Number(e.key) - 1];
+                    if (choice) {
+                        e.preventDefault();
+                        answerMultipleChoice(choice.id);
+                    }
+                } else if (quizType === 'flashcard' && !q.flashRevealed && (e.key === ' ' || e.key === 'Enter')) {
+                    e.preventDefault();
+                    revealFlashcard();
+                } else if (q.answered && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    nextQuizQuestion();
+                }
+            }
         });
 
         let touchStartX = 0;
@@ -2159,6 +2221,18 @@
             if (Math.abs(diff) > 60) {
                 if (diff < 0) nextWord();
                 else prevWord();
+            }
+        }, { passive: true });
+
+        let quizTouchStartX = 0;
+        document.getElementById('quiz-play-screen').addEventListener('touchstart', (e) => {
+            quizTouchStartX = e.changedTouches[0].screenX;
+        }, { passive: true });
+        document.getElementById('quiz-play-screen').addEventListener('touchend', (e) => {
+            const diff = e.changedTouches[0].screenX - quizTouchStartX;
+            if (Math.abs(diff) > 60) {
+                if (diff < 0) nextQuizQuestion();
+                else prevQuizQuestion();
             }
         }, { passive: true });
 

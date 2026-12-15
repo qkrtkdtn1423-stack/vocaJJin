@@ -108,9 +108,18 @@
                 </div>
             </div>
 
-            <!-- Day Tabs (Study Mode Only) -->
-            <div id="top-day-tabs-wrap" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                <!-- Rendered dynamically -->
+            <!-- Day Tabs Bar (Study Mode Only) -->
+            <div id="top-day-bar" class="flex items-center gap-1.5">
+                <button onclick="scrollDayTabs(-240)" class="shrink-0 w-7 h-7 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 text-base font-black flex items-center justify-center transition" title="왼쪽으로 이동">‹</button>
+                <div id="top-day-tabs-wrap" onwheel="handleDayTabsWheel(event)" class="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 scroll-smooth">
+                    <!-- Rendered dynamically -->
+                </div>
+                <button onclick="scrollDayTabs(240)" class="shrink-0 w-7 h-7 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 text-base font-black flex items-center justify-center transition" title="오른쪽으로 이동">›</button>
+                <button onclick="openDayPickerModal()" id="btn-day-picker" class="shrink-0 px-2.5 h-7 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigoBrand text-[11px] font-extrabold flex items-center gap-1 transition" title="전체 Day 한눈에 보기">
+                    <span>📅</span>
+                    <span class="hidden sm:inline">전체 Day</span>
+                    <span id="day-picker-count"></span>
+                </button>
             </div>
         </div>
     </header>
@@ -501,6 +510,30 @@
         </div>
     </div>
 
+    <!-- 8. 전체 Day 빠른 선택 모달 -->
+    <div id="day-picker-modal" class="hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-stone-100 flex items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-sm sm:text-base font-black text-ink">📅 전체 Day 빠르게 이동</h3>
+                    <p id="day-picker-summary" class="text-[11px] text-stone-500 mt-0.5"></p>
+                </div>
+                <button onclick="closeDayPickerModal()" class="w-8 h-8 rounded-full hover:bg-stone-100 text-stone-500 font-bold">✕</button>
+            </div>
+            <div class="px-5 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2">
+                <div class="inline-flex bg-stone-100 p-1 rounded-xl gap-1">
+                    <button onclick="setDayPickerFilter('all')" id="dpf-all" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition bg-white text-indigoBrand shadow-sm">전체</button>
+                    <button onclick="setDayPickerFilter('incomplete')" id="dpf-incomplete" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition text-stone-600 hover:text-ink">미완료</button>
+                    <button onclick="setDayPickerFilter('complete')" id="dpf-complete" class="px-2.5 py-1 rounded-lg text-xs font-extrabold transition text-stone-600 hover:text-ink">암기 완료</button>
+                </div>
+                <input id="day-picker-search" type="text" placeholder="Day 번호 또는 제목 검색..." oninput="renderDayPickerGrid()" class="w-full sm:w-52 px-3 py-1.5 rounded-xl bg-stone-50 border border-stone-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigoBrand">
+            </div>
+            <div id="day-picker-grid" class="p-5 pt-2 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                <!-- Rendered dynamically -->
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
         <div class="bg-stone-900 text-white px-4 py-2.5 rounded-full text-xs font-bold shadow-xl flex items-center gap-2">
@@ -635,6 +668,7 @@
         // Favorites View State
         let favTab = 'words'; // 'words' | 'sentences'
         let favHideSub = false;
+        let dayPickerFilter = 'all'; // 'all' | 'incomplete' | 'complete'
 
         // Quiz State
         let quizScope = 'current'; // 'current' | 'all' | 'unmemorized' | 'favorites' | 'custom'
@@ -853,19 +887,129 @@
         function renderDayTabs() {
             const wrap = document.getElementById('top-day-tabs-wrap');
             if (!wrap) return;
+            const countEl = document.getElementById('day-picker-count');
+            if (countEl) countEl.textContent = `(${days.length})`;
+
             wrap.innerHTML = days.map(d => {
                 const isActive = d.id === activeDayId;
                 const memCount = d.words.filter(w => w.memorized).length;
+                const isComplete = d.words.length > 0 && memCount === d.words.length;
                 return `
-                    <button onclick="selectDay('${d.id}')" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition border ${
+                    <button onclick="selectDay('${d.id}')" data-day-id="${d.id}" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition border ${
                         isActive
                             ? 'bg-ink text-white border-ink shadow-sm'
-                            : 'bg-white text-stone-600 border-stone-200 hover:border-stone-400'
+                            : isComplete
+                                ? 'bg-emerald-50/70 text-emerald-800 border-emerald-200 hover:border-emerald-400'
+                                : 'bg-white text-stone-600 border-stone-200 hover:border-stone-400'
                     }">
                         ${escapeHtml(d.title)} <span class="opacity-70 ml-0.5">(${memCount}/${d.words.length})</span>
                     </button>
                 `;
             }).join('');
+
+            // Center active Day tab horizontally without scrolling page vertically
+            requestAnimationFrame(() => {
+                const activeBtn = wrap.querySelector(`[data-day-id="${activeDayId}"]`);
+                if (activeBtn) {
+                    const targetLeft = activeBtn.offsetLeft - (wrap.clientWidth / 2) + (activeBtn.clientWidth / 2);
+                    wrap.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+                }
+            });
+        }
+
+        function scrollDayTabs(delta) {
+            const wrap = document.getElementById('top-day-tabs-wrap');
+            if (wrap) wrap.scrollBy({ left: delta, behavior: 'smooth' });
+        }
+
+        function handleDayTabsWheel(e) {
+            const wrap = document.getElementById('top-day-tabs-wrap');
+            if (!wrap) return;
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                e.preventDefault();
+                wrap.scrollLeft += e.deltaY;
+            }
+        }
+
+        function openDayPickerModal() {
+            dayPickerFilter = 'all';
+            const searchEl = document.getElementById('day-picker-search');
+            if (searchEl) searchEl.value = '';
+            renderDayPickerGrid();
+            document.getElementById('day-picker-modal').classList.remove('hidden');
+        }
+
+        function closeDayPickerModal() {
+            document.getElementById('day-picker-modal').classList.add('hidden');
+        }
+
+        function setDayPickerFilter(filter) {
+            dayPickerFilter = filter;
+            renderDayPickerGrid();
+        }
+
+        function renderDayPickerGrid() {
+            const completeDays = days.filter(d => d.words.length > 0 && d.words.every(w => w.memorized)).length;
+            const summaryEl = document.getElementById('day-picker-summary');
+            if (summaryEl) summaryEl.textContent = `총 ${days.length}개 Day · 암기 완료 ${completeDays}개`;
+
+            ['all', 'incomplete', 'complete'].forEach(f => {
+                const btn = document.getElementById(`dpf-${f}`);
+                if (!btn) return;
+                btn.className = f === dayPickerFilter
+                    ? 'px-2.5 py-1 rounded-lg text-xs font-extrabold transition bg-white text-indigoBrand shadow-sm'
+                    : 'px-2.5 py-1 rounded-lg text-xs font-extrabold transition text-stone-600 hover:text-ink';
+            });
+
+            const query = (document.getElementById('day-picker-search')?.value || '').trim().toLowerCase();
+            const filtered = days.filter(d => {
+                const isComp = d.words.length > 0 && d.words.every(w => w.memorized);
+                if (dayPickerFilter === 'complete' && !isComp) return false;
+                if (dayPickerFilter === 'incomplete' && isComp) return false;
+                if (query && !d.title.toLowerCase().includes(query)) return false;
+                return true;
+            });
+
+            const grid = document.getElementById('day-picker-grid');
+            if (!grid) return;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full py-10 text-center text-xs font-bold text-stone-400">조건에 맞는 Day가 없습니다.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(d => {
+                const isActive = d.id === activeDayId;
+                const memCount = d.words.filter(w => w.memorized).length;
+                const total = d.words.length;
+                const isComp = total > 0 && memCount === total;
+                const pct = total > 0 ? Math.round((memCount / total) * 100) : 0;
+                return `
+                    <button onclick="selectDayFromPicker('${d.id}')" class="text-left p-3 rounded-2xl border transition space-y-2 ${
+                        isActive
+                            ? 'bg-ink text-white border-ink shadow-md'
+                            : isComp
+                                ? 'bg-emerald-50/70 hover:bg-emerald-100/70 border-emerald-200 text-ink'
+                                : 'bg-stone-50 hover:bg-indigo-50/60 border-stone-200 hover:border-indigoBrand text-ink'
+                    }">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-xs font-black truncate">${escapeHtml(d.title)}</span>
+                            ${isComp ? `<span class="text-[10px] shrink-0">${isActive ? '✅' : '✓'}</span>` : ''}
+                        </div>
+                        <div class="space-y-1">
+                            <div class="w-full h-1.5 rounded-full overflow-hidden ${isActive ? 'bg-white/20' : 'bg-stone-200'}">
+                                <div class="h-full rounded-full ${isComp ? 'bg-emerald-500' : isActive ? 'bg-indigo-400' : 'bg-indigoBrand'}" style="width: ${pct}%"></div>
+                            </div>
+                            <div class="text-[10px] font-bold ${isActive ? 'text-stone-300' : 'text-stone-500'}">${memCount} / ${total} 암기</div>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectDayFromPicker(dayId) {
+            closeDayPickerModal();
+            selectDay(dayId);
         }
 
         function selectDay(dayId) {
@@ -888,7 +1032,7 @@
                 }
             });
 
-            document.getElementById('top-day-tabs-wrap').classList.toggle('hidden', mode !== 'study');
+            document.getElementById('top-day-bar').classList.toggle('hidden', mode !== 'study');
 
             if (mode === 'study') {
                 renderDayTabs();
@@ -2172,6 +2316,10 @@
         // 14. KEYBOARD & TOUCH SWIPE + INIT
         // =====================================================================
         document.addEventListener('keydown', (e) => {
+            if (!document.getElementById('day-picker-modal').classList.contains('hidden')) {
+                if (e.key === 'Escape') closeDayPickerModal();
+                return;
+            }
             if (!document.getElementById('draw-modal').classList.contains('hidden')) return;
             if (!document.getElementById('json-modal').classList.contains('hidden')) return;
             if (!document.getElementById('confusing-modal').classList.contains('hidden')) return;

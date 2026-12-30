@@ -188,7 +188,7 @@
             <div id="quiz-setup-screen" class="w-full max-w-2xl bg-white rounded-3xl border border-stone-200 shadow-sm p-6 sm:p-8 space-y-6">
                 <div>
                     <h2 class="text-lg font-black text-ink">📝 단어 암기 테스트</h2>
-                    <p class="text-xs text-stone-500 mt-1">한자만 보고 실력을 점검해 보세요. (4지선다 문제에는 히라가나가 표시되지 않으며, ← / → 화살표와 숫자 1~4로 빠르게 풀 수 있습니다)</p>
+                    <p class="text-xs text-stone-500 mt-1">한자만 보고 실력을 점검해 보세요. (←/→ 문제 이동 · Space 뜻 확인 · 플래시카드 1 틀림 / 2 맞춤 · 4지선다 1~4 선택)</p>
                 </div>
 
                 <!-- Scope Selection -->
@@ -1433,7 +1433,11 @@
             const totalExCount = (w.examples || []).length;
 
             container.innerHTML = `
-                <article class="card-enter bg-white rounded-3xl border border-stone-200/90 shadow-sm overflow-hidden">
+                <article class="card-enter bg-white rounded-3xl transition-all shadow-sm overflow-hidden ${
+                    w.memorized
+                        ? 'border-2 border-emerald-400 ring-4 ring-emerald-50'
+                        : 'border border-stone-200/90'
+                }">
                     <!-- Card Top Bar -->
                     <div class="px-5 sm:px-7 pt-5 pb-3 flex flex-wrap items-center justify-between gap-2 border-b border-stone-100">
                         <div class="flex items-center gap-2">
@@ -1837,9 +1841,12 @@
                     <div class="text-center py-6 space-y-4">
                         <div class="font-jp font-black text-4xl sm:text-5xl text-ink">${escapeHtml(q.word.word)}</div>
                         ${!q.revealed ? `
-                            <button onclick="revealFlashcardQuiz()" class="px-6 py-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigoBrand text-sm font-black transition">
-                                👆 정답 확인하기
-                            </button>
+                            <div class="space-y-2">
+                                <button onclick="revealFlashcardQuiz()" class="px-6 py-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigoBrand text-sm font-black transition">
+                                    👆 정답 확인하기 <span class="ml-1 px-1.5 py-0.5 rounded-md bg-white/80 text-[10px] font-extrabold text-indigoBrand border border-indigo-200">Space</span>
+                                </button>
+                                <div class="text-[11px] font-bold text-stone-400">Space: 뜻 확인 · 1: 몰랐어요 · 2: 알아요 · ←/→: 이동</div>
+                            </div>
                         ` : `
                             <div class="space-y-1.5 py-2">
                                 <div class="font-jp text-lg font-bold text-indigoBrand">${escapeHtml(q.word.reading)}</div>
@@ -1848,8 +1855,14 @@
                             </div>
                             ${!q.answered ? `
                                 <div class="flex items-center justify-center gap-3 pt-2">
-                                    <button onclick="answerFlashcardQuiz(false)" class="flex-1 max-w-[160px] py-3 rounded-2xl bg-rose-50 hover:bg-rose-100 border-2 border-rose-300 text-rose-700 text-sm font-black">❌ 몰랐어요</button>
-                                    <button onclick="answerFlashcardQuiz(true)" class="flex-1 max-w-[160px] py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black shadow-sm">⭕ 알아요!</button>
+                                    <button onclick="answerFlashcardQuiz(false)" class="flex-1 max-w-[175px] py-3 rounded-2xl bg-rose-50 hover:bg-rose-100 border-2 border-rose-300 text-rose-700 text-sm font-black flex items-center justify-center gap-1.5">
+                                        <span>❌ 몰랐어요</span>
+                                        <span class="px-1.5 py-0.5 rounded-md bg-white/90 text-[10px] font-extrabold text-rose-600 border border-rose-200">1</span>
+                                    </button>
+                                    <button onclick="answerFlashcardQuiz(true)" class="flex-1 max-w-[175px] py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black shadow-sm flex items-center justify-center gap-1.5">
+                                        <span>⭕ 알아요!</span>
+                                        <span class="px-1.5 py-0.5 rounded-md bg-emerald-500/80 text-[10px] font-extrabold text-white border border-emerald-400">2</span>
+                                    </button>
                                 </div>
                             ` : `
                                 <div class="inline-block px-4 py-1.5 rounded-full text-xs font-black ${q.correct ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
@@ -2721,12 +2734,43 @@
             if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
             if (currentMode === 'study') {
-                if (e.key === 'ArrowLeft') prevWord();
-                else if (e.key === 'ArrowRight') nextWord();
+                if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    prevWord();
+                } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    nextWord();
+                } else if ((e.code === 'Space' || e.key === ' ') && blindMode) {
+                    e.preventDefault();
+                    revealBlindCard();
+                }
             } else if (currentMode === 'quiz' && quizPlaying) {
-                if (e.key === 'ArrowLeft') prevQuizQuestion();
-                else if (e.key === 'ArrowRight') nextQuizQuestion();
-                else if ((quizType === 'meaning' || quizType === 'word') && ['1', '2', '3', '4'].includes(e.key)) {
+                const q = quizQuestions[quizIndex];
+                if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    prevQuizQuestion();
+                } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    nextQuizQuestion();
+                } else if (e.code === 'Space' || e.key === ' ') {
+                    e.preventDefault();
+                    if (quizType === 'flashcard' && q && !q.revealed) {
+                        revealFlashcardQuiz();
+                    } else if (q && q.answered) {
+                        nextQuizQuestion();
+                    }
+                } else if (quizType === 'flashcard' && q && !q.answered) {
+                    if (e.key === '1') {
+                        e.preventDefault();
+                        q.revealed = true;
+                        answerFlashcardQuiz(false);
+                    } else if (e.key === '2') {
+                        e.preventDefault();
+                        q.revealed = true;
+                        answerFlashcardQuiz(true);
+                    }
+                } else if ((quizType === 'meaning' || quizType === 'word') && ['1', '2', '3', '4'].includes(e.key)) {
+                    e.preventDefault();
                     answerChoiceQuiz(Number(e.key) - 1);
                 }
             }

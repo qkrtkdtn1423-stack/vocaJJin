@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>JLPT 365 단어장</title>
+    <!-- Favicon (브라우저 탭 & 북마크 아이콘) -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%236366F1'/><stop offset='1' stop-color='%234338CA'/></linearGradient></defs><rect width='64' height='64' rx='16' fill='url(%23g)'/><text x='32' y='45' font-size='38' font-weight='900' font-family='sans-serif' text-anchor='middle' fill='%23FFFFFF'>日</text></svg>">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Fonts: Inter + Noto Sans KR + Noto Sans JP -->
@@ -1453,6 +1455,7 @@
                                     ? 'bg-rose-50 text-rose-600 border border-rose-200'
                                     : 'bg-stone-100 hover:bg-stone-200 text-stone-700'
                             } text-xs font-bold transition" title="헷갈리는 단어 메모">🏷️ 메모${w.confusing && w.confusing.length ? ` (${w.confusing.length})` : ''}</button>
+                            <button onclick="deleteWord('${day.id}','${w.id}')" class="px-2.5 py-1.5 rounded-xl bg-stone-100 hover:bg-rose-50 hover:text-rose-600 text-stone-500 text-xs font-bold transition" title="이 단어 삭제">🗑️ 삭제</button>
                         </div>
 
                         <div class="flex items-center gap-1.5">
@@ -2365,8 +2368,15 @@
                 ref.day.words.splice(ref.index, 1);
                 ensureValidActiveDay();
                 saveState();
-                renderManageBoard();
                 renderTopDayTabs();
+                if (currentMode === 'study') {
+                    blindRevealed = false;
+                    renderStudyView();
+                } else if (currentMode === 'manage') {
+                    renderManageBoard();
+                } else if (currentMode === 'favorites') {
+                    renderFavoritesView();
+                }
                 showToast('단어를 삭제했습니다.', '🗑️');
             });
         }

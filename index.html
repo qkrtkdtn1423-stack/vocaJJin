@@ -206,6 +206,9 @@
                     <div id="quiz-custom-days-box" class="hidden bg-stone-50 rounded-2xl p-3.5 border border-stone-200 flex flex-wrap gap-2">
                         <!-- Custom Day checkboxes -->
                     </div>
+                    <div id="quiz-fav-days-box" class="hidden bg-amber-50/70 rounded-2xl p-3.5 border border-amber-200 space-y-2.5">
+                        <!-- Favorite Day filter rendered dynamically -->
+                    </div>
                 </div>
 
                 <!-- Quiz Type Selection -->
@@ -290,6 +293,11 @@
                     <button onclick="setFavTab('sentences')" id="fav-tab-sentences" class="py-2.5 rounded-xl text-xs font-extrabold transition text-stone-600 hover:text-ink">
                         💬 즐겨찾기 문장 (0)
                     </button>
+                </div>
+
+                <!-- Favorite Day Filter Bar -->
+                <div id="fav-day-filter-bar" class="hidden pt-1 space-y-2">
+                    <!-- Rendered dynamically -->
                 </div>
             </div>
 
@@ -638,12 +646,14 @@
         // Favorites & Day Picker State
         let favTab = 'words'; // 'words' | 'sentences'
         let favHideSub = false;
+        let favFilterDayIds = new Set(); // 비어 있으면 전체 즐겨찾기 Day 표시
         let dayPickerFilter = 'all'; // 'all' | 'incomplete' | 'complete'
 
         // Quiz State
         let quizScope = 'current'; // 'current' | 'all' | 'unmemorized' | 'favorites' | 'custom'
         let quizType = 'meaning';  // 'meaning' | 'word' | 'reading' | 'flashcard'
         let quizCustomDayIds = new Set();
+        let quizFavDayIds = new Set(); // 비어 있으면 전체 즐겨찾기 Day 출제
         let quizQuestions = [];
         let quizIndex = 0;
         let quizPlaying = false;
@@ -1651,6 +1661,7 @@
                     : 'qscope-btn px-3 py-2.5 rounded-xl border text-xs font-bold transition bg-white border-stone-200 text-stone-600 hover:bg-stone-50';
             });
             document.getElementById('quiz-custom-days-box').classList.toggle('hidden', scope !== 'custom');
+            document.getElementById('quiz-fav-days-box').classList.toggle('hidden', scope !== 'favorites');
             updateQuizSetupUI();
         }
 
@@ -1676,6 +1687,86 @@
             updateQuizSetupUI();
         }
 
+        // 즐겨찾기 단어가 1개 이상 포함된 Day 목록 반환
+        function getFavDayEntries(mode = 'words') {
+            return days.map((d, idx) => {
+                let count = 0;
+                if (mode === 'sentences') {
+                    d.words.forEach(w => {
+                        count += (w.examples || []).filter(ex => ex.favorite).length;
+                    });
+                } else {
+                    count = d.words.filter(w => w.favorite).length;
+                }
+                return { day: d, idx, count };
+            }).filter(item => item.count > 0);
+        }
+
+        // 최근 N Day / 이전 Day / 전체 / 선택 반전 공통 프리셋 적용
+        function applyFavDayPresetToSet(targetSet, preset, mode = 'words') {
+            const favEntries = getFavDayEntries(mode);
+            if (favEntries.length === 0) {
+                targetSet.clear();
+                return false;
+            }
+            if (preset === 'all') {
+                targetSet.clear();
+                return true;
+            }
+            if (preset === 'invert') {
+                if (targetSet.size === 0) {
+                    showToast('먼저 특정 Day를 선택한 뒤 반전을 눌러 주세요.', '💡');
+                    return false;
+                }
+                const next = new Set();
+                favEntries.forEach(({ day }) => {
+                    if (!targetSet.has(day.id)) next.add(day.id);
+                });
+                if (next.size === 0) {
+                    targetSet.clear();
+                    return true;
+                }
+                targetSet.clear();
+                next.forEach(id => targetSet.add(id));
+                return true;
+            }
+
+            let targetDaySlice = [];
+            let emptyLabel = '';
+            if (preset === 'recent3') {
+                targetDaySlice = days.slice(-3);
+                emptyLabel = '최근 3 Day';
+            } else if (preset === 'recent5') {
+                targetDaySlice = days.slice(-5);
+                emptyLabel = '최근 5 Day';
+            } else if (preset === 'older') {
+                const cut = days.length > 5 ? days.length - 5 : Math.max(1, days.length - 3);
+                targetDaySlice = days.slice(0, cut);
+                emptyLabel = '이전 Day';
+            }
+
+            const allowedIds = new Set(targetDaySlice.map(d => d.id));
+            const matched = favEntries.filter(({ day }) => allowedIds.has(day.id));
+            if (matched.length === 0) {
+                showToast(`${emptyLabel}에는 즐겨찾기 항목이 없습니다.`, '💡');
+                return false;
+            }
+            targetSet.clear();
+            matched.forEach(({ day }) => targetSet.add(day.id));
+            return true;
+        }
+
+        function toggleQuizFavDay(dayId) {
+            if (quizFavDayIds.has(dayId)) quizFavDayIds.delete(dayId);
+            else quizFavDayIds.add(dayId);
+            updateQuizSetupUI();
+        }
+
+        function selectQuizFavPreset(preset) {
+            applyFavDayPresetToSet(quizFavDayIds, preset, 'words');
+            updateQuizSetupUI();
+        }
+
         function toggleQuizAutoMemorize(checked) {
             quizAutoMemorize = Boolean(checked);
         }
@@ -1685,6 +1776,7 @@
             days.forEach(d => {
                 if (quizScope === 'current' && d.id !== activeDayId) return;
                 if (quizScope === 'custom' && !quizCustomDayIds.has(d.id)) return;
+                if (quizScope === 'favorites' && quizFavDayIds.size > 0 && !quizFavDayIds.has(d.id)) return;
                 d.words.forEach(w => {
                     if (quizScope === 'unmemorized' && w.memorized) return;
                     if (quizScope === 'favorites' && !w.favorite) return;
@@ -1708,6 +1800,59 @@
                     `;
                 }).join('');
             }
+
+            // 즐겨찾기 Day 선택 박스 렌더링
+            const favBox = document.getElementById('quiz-fav-days-box');
+            if (favBox) {
+                favBox.classList.toggle('hidden', quizScope !== 'favorites');
+                const favEntries = getFavDayEntries('words');
+                const validFavDayIds = new Set(favEntries.map(e => e.day.id));
+                Array.from(quizFavDayIds).forEach(id => {
+                    if (!validFavDayIds.has(id)) quizFavDayIds.delete(id);
+                });
+
+                if (favEntries.length === 0) {
+                    favBox.innerHTML = `<div class="text-xs font-bold text-amber-800/80 py-1">⭐ 아직 즐겨찾기한 단어가 없습니다. 학습 카드에서 ☆ 버튼을 눌러 추가해 보세요.</div>`;
+                } else {
+                    const isAll = quizFavDayIds.size === 0;
+                    const olderCut = days.length > 5 ? days.length - 5 : Math.max(1, days.length - 3);
+                    favBox.innerHTML = `
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-[11px] font-black text-amber-900">
+                                ⭐ 즐겨찾기 Day 선택
+                                <span class="font-bold text-amber-700/80">(${isAll ? '전체 적용 중 · 원하는 Day만 탭하세요' : `${quizFavDayIds.size}개 Day 선택됨`})</span>
+                            </span>
+                            <div class="flex items-center gap-1 flex-wrap">
+                                <button onclick="selectQuizFavPreset('all')" class="px-2 py-1 rounded-lg text-[11px] font-extrabold border transition ${
+                                    isAll ? 'bg-amber-500 text-white border-amber-500 shadow-sm' : 'bg-white text-amber-800 border-amber-200 hover:bg-amber-100'
+                                }">전체</button>
+                                ${days.length >= 4 ? `<button onclick="selectQuizFavPreset('recent3')" class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-800 border border-amber-200 transition">🔥 최근 3 Day</button>` : ''}
+                                ${days.length >= 6 ? `<button onclick="selectQuizFavPreset('recent5')" class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-800 border border-amber-200 transition">🔥 최근 5 Day</button>` : ''}
+                                ${days.length >= 4 ? `<button onclick="selectQuizFavPreset('older')" class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-100 text-amber-800 border border-amber-200 transition">🕰️ 이전 Day (1~${olderCut})</button>` : ''}
+                                ${!isAll ? `<button onclick="selectQuizFavPreset('invert')" class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-stone-800 hover:bg-stone-700 text-white transition">🔄 선택 반전</button>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pt-0.5">
+                            ${favEntries.map(({ day, count }) => {
+                                const selected = quizFavDayIds.has(day.id);
+                                const shortTitle = day.title.split('·')[0].trim();
+                                return `
+                                    <button onclick="toggleQuizFavDay('${day.id}')" class="px-2.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+                                        selected
+                                            ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                                            : isAll
+                                                ? 'bg-white text-stone-700 border-amber-200 hover:border-amber-400'
+                                                : 'bg-white/70 text-stone-500 border-stone-200 hover:border-amber-400'
+                                    }">
+                                        ${escapeHtml(shortTitle)} <span class="${selected ? 'text-amber-100' : 'text-amber-600'}">⭐${count}</span>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    `;
+                }
+            }
+
             const autoCheck = document.getElementById('quiz-auto-memorize');
             if (autoCheck) autoCheck.checked = quizAutoMemorize;
 
@@ -2124,7 +2269,20 @@
             renderFavoritesView();
         }
 
+        function toggleFavFilterDay(dayId) {
+            if (favFilterDayIds.has(dayId)) favFilterDayIds.delete(dayId);
+            else favFilterDayIds.add(dayId);
+            renderFavoritesView();
+        }
+
+        function selectFavFilterPreset(preset) {
+            applyFavDayPresetToSet(favFilterDayIds, preset, favTab);
+            renderFavoritesView();
+        }
+
         function startFavoritesQuiz() {
+            // 즐겨찾기 탭에서 고른 Day 필터를 암기 테스트에도 그대로 연동
+            quizFavDayIds = new Set(favFilterDayIds);
             setQuizScope('favorites');
             switchMode('quiz');
             startQuiz();
@@ -2140,30 +2298,46 @@
         }
 
         function renderFavoritesView() {
-            const favWords = [];
-            const favSentences = [];
+            const allFavWords = [];
+            const allFavSentences = [];
             days.forEach(d => {
                 d.words.forEach(w => {
-                    if (w.favorite) favWords.push({ day: d, word: w });
+                    if (w.favorite) allFavWords.push({ day: d, word: w });
                     (w.examples || []).forEach((ex, exIdx) => {
-                        if (ex.favorite) favSentences.push({ day: d, word: w, ex, exIdx });
+                        if (ex.favorite) allFavSentences.push({ day: d, word: w, ex, exIdx });
                     });
                 });
             });
 
+            // 현재 탭 기준 Day 필터 정리 및 렌더링
+            const favEntries = getFavDayEntries(favTab);
+            const validDayIds = new Set(favEntries.map(e => e.day.id));
+            Array.from(favFilterDayIds).forEach(id => {
+                if (!validDayIds.has(id)) favFilterDayIds.delete(id);
+            });
+
+            const favWords = favFilterDayIds.size > 0
+                ? allFavWords.filter(item => favFilterDayIds.has(item.day.id))
+                : allFavWords;
+            const favSentences = favFilterDayIds.size > 0
+                ? allFavSentences.filter(item => favFilterDayIds.has(item.day.id))
+                : allFavSentences;
+
             const tabW = document.getElementById('fav-tab-words');
             const tabS = document.getElementById('fav-tab-sentences');
             const hideBtn = document.getElementById('btn-fav-hide-sub');
+            const favQuizBtn = document.getElementById('btn-fav-quiz');
+            const filterBar = document.getElementById('fav-day-filter-bar');
             const container = document.getElementById('favorites-list-container');
 
             if (tabW) {
-                tabW.textContent = `⭐ 즐겨찾기 단어 (${favWords.length})`;
+                tabW.textContent = `⭐ 즐겨찾기 단어 (${allFavWords.length})`;
                 tabW.className = favTab === 'words'
                     ? 'py-2.5 rounded-xl text-xs font-extrabold transition bg-white text-amber-700 shadow-sm'
                     : 'py-2.5 rounded-xl text-xs font-extrabold transition text-stone-600 hover:text-ink';
             }
             if (tabS) {
-                tabS.textContent = `💬 즐겨찾기 문장 (${favSentences.length})`;
+                tabS.textContent = `💬 즐겨찾기 문장 (${allFavSentences.length})`;
                 tabS.className = favTab === 'sentences'
                     ? 'py-2.5 rounded-xl text-xs font-extrabold transition bg-white text-indigoBrand shadow-sm'
                     : 'py-2.5 rounded-xl text-xs font-extrabold transition text-stone-600 hover:text-ink';
@@ -2173,6 +2347,56 @@
                 hideBtn.className = favHideSub
                     ? 'px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigoBrand text-indigoBrand text-xs font-bold transition'
                     : 'px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-bold transition';
+            }
+            if (favQuizBtn) {
+                const quizWordCount = favFilterDayIds.size > 0
+                    ? allFavWords.filter(item => favFilterDayIds.has(item.day.id)).length
+                    : allFavWords.length;
+                favQuizBtn.textContent = favFilterDayIds.size > 0
+                    ? `📝 선택한 Day 테스트 (${quizWordCount})`
+                    : `📝 즐겨찾기 단어 테스트 (${quizWordCount})`;
+            }
+
+            if (filterBar) {
+                if (favEntries.length <= 1) {
+                    filterBar.classList.add('hidden');
+                    filterBar.innerHTML = '';
+                } else {
+                    filterBar.classList.remove('hidden');
+                    const isAll = favFilterDayIds.size === 0;
+                    const olderCut = days.length > 5 ? days.length - 5 : Math.max(1, days.length - 3);
+                    filterBar.innerHTML = `
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-[11px] font-black text-stone-600">
+                                📅 Day별 골라보기 ${isAll ? '(전체)' : `(${favFilterDayIds.size}개 Day 선택됨)`}
+                            </span>
+                            <div class="flex items-center gap-1 flex-wrap">
+                                <button onclick="selectFavFilterPreset('all')" class="px-2 py-1 rounded-lg text-[11px] font-extrabold border transition ${
+                                    isAll ? 'bg-amber-500 text-white border-amber-500 shadow-sm' : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-50'
+                                }">전체</button>
+                                ${days.length >= 4 ? `<button onclick="selectFavFilterPreset('recent3')" class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-50 text-amber-800 border border-amber-200 transition">🔥 최근 3 Day</button>` : ''}
+                                ${days.length >= 6 ? `<button onclick="selectFavFilterPreset('recent5')" class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-50 text-amber-800 border border-amber-200 transition">🔥 최근 5 Day</button>` : ''}
+                                ${days.length >= 4 ? `<button onclick="selectFavFilterPreset('older')" class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-white hover:bg-amber-50 text-amber-800 border border-amber-200 transition">🕰️ 이전 Day (1~${olderCut})</button>` : ''}
+                                ${!isAll ? `<button onclick="selectFavFilterPreset('invert')" class="px-2 py-1 rounded-lg text-[11px] font-extrabold bg-stone-800 hover:bg-stone-700 text-white transition">🔄 반전</button>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 flex-wrap max-h-28 overflow-y-auto">
+                            ${favEntries.map(({ day, count }) => {
+                                const selected = favFilterDayIds.has(day.id);
+                                const shortTitle = day.title.split('·')[0].trim();
+                                return `
+                                    <button onclick="toggleFavFilterDay('${day.id}')" class="px-2.5 py-1 rounded-xl text-xs font-bold border transition ${
+                                        selected
+                                            ? 'bg-amber-500 text-white border-amber-500 shadow-sm'
+                                            : 'bg-stone-50 text-stone-700 border-stone-200 hover:border-amber-400'
+                                    }">
+                                        ${escapeHtml(shortTitle)} <span class="${selected ? 'text-amber-100' : 'text-amber-600'}">(${count})</span>
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    `;
+                }
             }
 
             if (favTab === 'words') {
